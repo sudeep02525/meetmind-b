@@ -1,7 +1,20 @@
+const dns = require("dns");
 const mongoose = require("mongoose");
 const { env } = require("../config/env");
 
 let isConnected = false;
+
+async function ensureSrvDnsIfNeeded(uri) {
+  if (!uri || !uri.startsWith("mongodb+srv://")) return;
+  try {
+    const hostPart = uri.replace("mongodb+srv://", "").split("/")[0].split("@").pop();
+    await dns.promises.resolveSrv(`_mongodb._tcp.${hostPart}`);
+  } catch (err) {
+    if (err && (err.code === "ECONNREFUSED" || err.code === "ETIMEOUT")) {
+      dns.setServers(["8.8.8.8", "1.1.1.1"]);
+    }
+  }
+}
 
 async function connectDB(uri = env.mongodbUri) {
   if (isConnected && mongoose.connection.readyState === 1) {
@@ -9,9 +22,11 @@ async function connectDB(uri = env.mongodbUri) {
   }
 
   mongoose.set("strictQuery", true);
+  await ensureSrvDnsIfNeeded(uri);
 
   await mongoose.connect(uri, {
     autoIndex: true,
+    serverSelectionTimeoutMS: 15000,
   });
 
   isConnected = true;
