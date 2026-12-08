@@ -1,0 +1,43 @@
+const path = require("path");
+require("dotenv").config();
+
+const NODE_ENV = process.env.NODE_ENV || "development";
+const IS_PROD = NODE_ENV === "production";
+
+const FRONTEND_URL = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, "");
+const rawCors = process.env.CORS_ORIGINS || FRONTEND_URL;
+const CORS_ORIGINS = rawCors
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+const env = {
+  nodeEnv: NODE_ENV,
+  isProd: IS_PROD,
+  port: Number.parseInt(process.env.PORT || "5000", 10),
+  mongodbUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/meetmind",
+  jwtAccessSecret:
+    process.env.JWT_ACCESS_SECRET || "dev-meetmind-access-secret-change-in-prod",
+  jwtRefreshSecret:
+    process.env.JWT_REFRESH_SECRET || "dev-meetmind-refresh-secret-change-in-prod",
+  jwtAccessTtl: process.env.JWT_ACCESS_TTL || "15m",
+  jwtRefreshTtlDays: Number.parseInt(process.env.JWT_REFRESH_TTL_DAYS || "7", 10),
+  frontendUrl: FRONTEND_URL,
+  corsOrigins: CORS_ORIGINS,
+  uploadDir: path.resolve(process.cwd(), process.env.UPLOAD_DIR || "uploads"),
+  maxUploadMb: Number.parseInt(process.env.MAX_UPLOAD_MB || "100", 10),
+  sarvamApiKey: process.env.SARVAM_API_KEY || "",
+  sarvamSttModel: process.env.SARVAM_STT_MODEL || "saaras:v4",
+  sarvamLlmModel: process.env.SARVAM_LLM_MODEL || "sarvam-105b",
+  cookieSecure:
+    process.env.COOKIE_SECURE !== undefined
+      ? process.env.COOKIE_SECURE === "true"
+      : false,
+  cookieSameSite: process.env.COOKIE_SAME_SITE || "lax",
+};
+
+if (IS_PROD && (!process.env.JWT_ACCESS_SECRET || !process.env.JWT_REFRESH_SECRET)) {
+  throw new Error("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be set in production.");
+}
+
+module.exports = { env };

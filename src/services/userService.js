@@ -1,0 +1,223 @@
+const bcrypt = require("bcryptjs");
+const mongoose = require("mongoose");
+const { env } = require("../config/env");
+const { User, Company, ProjectMember } = require("../models");
+const { USER_ROLES, USER_STATUSES, NOTIFICATION_TYPES } = require("../constants/enums");
+const { ApiError } = require("../utils/ApiError");
+const { sha256, generateOpaqueToken, escapeRegex } = require("../utils/crypto");
+const { buildPagination, buildMeta } = require("../utils/apiResponse");
+const authService = require("./authService");
+const notificationService = require("./notificationService");
+
+async function listUsers({ companyId, query }) {
+  const { page, limit, skip } = buildPagination(query);
+  const filter = { companyId };
+
+  if (query.status && Object.values(USER_STATUSES).includes(query.status)) {
+    filter.status = query.status;
+  }
+
+  if (query.search && query.search.trim()) {
+    const rx = new RegExp(escapeRegex(query.search.trim()), "i");
+    filter.$or = [{ name: rx }, { email: rx }];
+  }
+
+  const [users, total] = await Promise.all([
+    User.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    User.countDocuments(filter),
+  ]);
+
+  const userIds = users.map((u) => u._id);
+  const countsAgg = await ProjectMember.aggregate([
+    { $match: { userId: { $in: userIds } } },
+    { $group: { _id: "$userId", count: { $sum: 1 } } },
+  ]);
+  const countMap = new Map(countsAgg.map((c) => [String(c._id), c.count]));
+
+  const items = users.map((u) => ({
+    ...authService.sanitizeUser(u),
+    projectCount: countMap.get(String(u._id)) || 0,
+    projectsCount: countMap.get(String(u._id)) || 0,
+    createdAt: u.createdAt,
+  }));
+
+  return {
+    items,
+    meta: buildMeta(page, limit, total),
+  };
+}
+
+async function inviteUser({ company, inviter, name, email, role }) {
+  const existing = await User.findOne({ email: email.toLowerCase() }).lean();
+  if (existing) {
+    throw ApiError.duplicate("A user with this email already exists.", [
+      { field: "email", message: "Email is already registered or invited." },
+    ]);
+  }
+
+  const rawToken = generateOpaqueToken(24);
+  const inviteExpiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+
+  const user = await User.create({
+    companyId: company._id,
+    name,
+    email: email.toLowerCase(),
+    role: role || USER_ROLES.MEMBER,
+    status: USER_STATUSES.INVITED,
+    inviteToken: sha256(rawToken),
+    inviteExpiresAt,
+    invitedBy: inviter._id,
+  });
+
+  const params = new URLSearchParams({
+    company: company.name,
+    inviter: inviter.name,
+    name: user.name,
+  });
+  const inviteLink = `${env.frontendUrl}/invite/${rawToken}?${params.toString()}`;
+
+  if (!env.isProd) {
+    console.log(`[Invite] ${user.email} -> ${inviteLink}`);
+  }
+
+  return {
+    user: authService.sanitizeUser(user),
+    inviteLink,
+    link: inviteLink,
+  };
+}
+
+async function acceptInvite({ token, name, password, userAgent }) {
+  const tokenHash = sha256(token);
+  const user = await User.findOne({ inviteToken: tokenHash }).select(
+    "+inviteToken +passwordHash"
+  );
+
+  if (!user) {
+    throw ApiError.notFound("Invite link is invalid or has already been used.");
+  }
+
+  if (!user.inviteExpiresAt || user.inviteExpiresAt <= new Date()) {
+    throw ApiError.tokenExpired("Invite link has expired. Ask your admin for a new invite.");
+  }
+
+  const company = await Company.findById(user.companyId);
+  if (!company || !company.isActive) {
+    throw ApiError.notFound("Company workspace not found.");
+  }
+
+  if (name) {
+    user.name = name;
+  }
+  user.passwordHash = await bcrypt.hash(password, 10);
+  user.status = USER_STATUSES.ACTIVE;
+  user.inviteToken = undefined;
+  user.inviteExpiresAt = null;
+  user.lastLoginAt = new Date();
+  await user.save();
+
+  if (user.invitedBy) {
+    await notificationService.createNotification({
+      companyId: company._id,
+      userId: user.invitedBy,
+      type: NOTIFICATION_TYPES.INVITE_ACCEPTED,
+      title: `${user.name} joined ${company.name}`,
+      body: `${user.email} accepted their invitation.`,
+      link: "/team",
+    });
+  }
+
+  const tokens = await authService.createSessionTokens(user, userAgent);
+  const session = await authService.buildSessionPayload(user, company);
+  return { ...session, tokens };
+}
+
+async function updateUser({ companyId, actorId, userId, updates }) {
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    throw ApiError.notFound("User not found.");
+  }
+
+  const user = await User.findOne({ _id: userId, companyId });
+  if (!user) {
+    throw ApiError.notFound("User not found.");
+  }
+
+  if (String(user._id) === String(actorId)) {
+    if (updates.status === USER_STATUSES.INACTIVE) {
+      throw ApiError.invalidState("You cannot deactivate your own account.");
+    }
+    if (updates.role && updates.role !== USER_ROLES.COMPANY_ADMIN) {
+      const otherAdmins = await User.countDocuments({
+        companyId,
+        _id: { $ne: user._id },
+        role: USER_ROLES.COMPANY_ADMIN,
+        status: USER_STATUSES.ACTIVE,
+      });
+      if (otherAdmins === 0) {
+        throw ApiError.invalidState("Company must have at least one active admin.");
+      }
+    }
+  }
+
+  if (updates.role !== undefined) user.role = updates.role;
+  if (updates.status !== undefined) user.status = updates.status;
+
+  await user.save();
+  return { user: authService.sanitizeUser(user) };
+}
+
+async function deactivateUser({ companyId, actorId, userId }) {
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    throw ApiError.notFound("User not found.");
+  }
+  if (String(userId) === String(actorId)) {
+    throw ApiError.invalidState("You cannot deactivate your own account.");
+  }
+
+  const user = await User.findOne({ _id: userId, companyId });
+  if (!user) {
+    throw ApiError.notFound("User not found.");
+  }
+
+  user.status = USER_STATUSES.INACTIVE;
+  await user.save();
+
+  return { user: authService.sanitizeUser(user) };
+}
+
+async function updateMe({ userId, name, avatarUrl, currentPassword, newPassword }) {
+  const user = await User.findById(userId).select("+passwordHash");
+  if (!user) {
+    throw ApiError.notFound("User not found.");
+  }
+
+  if (name !== undefined) user.name = name;
+  if (avatarUrl !== undefined) user.avatarUrl = avatarUrl;
+
+  if (newPassword) {
+    if (!currentPassword) {
+      throw ApiError.validation("Current password is required to set a new password.", [
+        { field: "currentPassword", message: "Current password is required" },
+      ]);
+    }
+    const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!ok) {
+      throw ApiError.validation("Current password is incorrect.", [
+        { field: "currentPassword", message: "Incorrect password" },
+      ]);
+    }
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+  }
+
+  await user.save();
+  return { user: authService.sanitizeUser(user) };
+}
+
+module.exports = {
+  listUsers,
+  inviteUser,
+  acceptInvite,
+  updateUser,
+  deactivateUser,
+  updateMe,
+};

@@ -1,0 +1,203 @@
+const fs = require("fs");
+const path = require("path");
+const { env } = require("../config/env");
+const {
+  Meeting,
+  Company,
+  ProjectMember,
+  Transcript,
+  Insight,
+} = require("../models");
+const {
+  MEETING_STATUSES,
+  MEETING_STAGE_META,
+  PROJECT_ROLES,
+  NOTIFICATION_TYPES,
+} = require("../constants/enums");
+const audioService = require("./audioService");
+const sarvamService = require("./sarvamService");
+const notificationService = require("./notificationService");
+
+const activeJobs = new Set();
+
+async function setMeetingStage(meetingId, status, extra = {}) {
+  const meta = MEETING_STAGE_META[status] || { progress: 0, stageMessage: "" };
+  await Meeting.updateOne(
+    { _id: meetingId },
+    {
+      $set: {
+        status,
+        progress: extra.progress ?? meta.progress,
+        stageMessage: extra.stageMessage ?? meta.stageMessage,
+        ...extra.fields,
+      },
+    }
+  );
+}
+
+async function runMeetingPipeline(meetingId) {
+  const key = String(meetingId);
+  if (activeJobs.has(key)) return;
+  activeJobs.add(key);
+
+  const workDir = path.join(env.uploadDir, "tmp", key);
+
+  try {
+    const meeting = await Meeting.findById(meetingId);
+    if (!meeting) return;
+
+    const company = await Company.findById(meeting.companyId).lean();
+    const audioPath = meeting.audio?.key;
+    if (!audioPath || !fs.existsSync(audioPath)) {
+      throw new Error("Uploaded audio file could not be found on disk.");
+    }
+
+    // 1. Transcribing
+    await setMeetingStage(meeting._id, MEETING_STATUSES.TRANSCRIBING, { progress: 25 });
+
+    const durationSec = meeting.durationSec || (await audioService.probeDurationSec(audioPath));
+    const chunks = await audioService.splitAudioIntoChunks(audioPath, workDir, 25);
+
+    if (chunks.length === 0) {
+      throw new Error("Audio file produced no decodable segments.");
+    }
+
+    await setMeetingStage(meeting._id, MEETING_STATUSES.TRANSCRIBING, { progress: 45 });
+
+    const sttResult = await sarvamService.transcribeChunks(chunks, {
+      languageHint: meeting.languageHint || "",
+    });
+
+    if (!sttResult.segments || sttResult.segments.length === 0) {
+      throw new Error("No speech could be transcribed from the audio.");
+    }
+
+    await Transcript.findOneAndUpdate(
+      { meetingId: meeting._id },
+      {
+        $set: {
+          meetingId: meeting._id,
+          companyId: meeting.companyId,
+          language: sttResult.language,
+          segments: sttResult.segments,
+          fullText: sttResult.fullText,
+          provider: sttResult.provider,
+          raw: sttResult.raw,
+        },
+      },
+      { upsert: true, returnDocument: "after" }
+    );
+
+    await setMeetingStage(meeting._id, MEETING_STATUSES.ANALYZING, {
+      progress: 65,
+      fields: {
+        durationSec,
+        languageDetected: sttResult.language,
+        transcriptReady: true,
+      },
+    });
+
+    // 2. Extracting Insights
+    const memberships = await ProjectMember.find({ projectId: meeting.projectId })
+      .populate("userId", "name email")
+      .lean();
+    const projectMembers = memberships
+      .filter((m) => m.userId)
+      .map((m) => ({
+        userId: m.userId._id,
+        name: m.userId.name,
+        role: m.role,
+      }));
+
+    const extracted = await sarvamService.extractInsights({
+      transcript: sttResult,
+      meeting,
+      company: company || { timezone: "Asia/Kolkata" },
+      projectMembers,
+    });
+
+    const existingInsight = await Insight.findOne({ meetingId: meeting._id }).select("+history");
+    if (existingInsight) {
+      const snapshot = {
+        version: existingInsight.version,
+        summary: existingInsight.summary,
+        highlights: existingInsight.highlights,
+        decisions: existingInsight.decisions,
+        openQuestions: existingInsight.openQuestions,
+        actionItems: existingInsight.actionItems,
+        model: existingInsight.model,
+        generatedAt: existingInsight.generatedAt,
+      };
+      existingInsight.history = [...(existingInsight.history || []), snapshot].slice(-5);
+      existingInsight.version = (existingInsight.version || 1) + 1;
+      existingInsight.summary = extracted.summary;
+      existingInsight.highlights = extracted.highlights;
+      existingInsight.decisions = extracted.decisions;
+      existingInsight.openQuestions = extracted.openQuestions;
+      existingInsight.actionItems = extracted.actionItems;
+      existingInsight.model = extracted.model;
+      existingInsight.generatedAt = extracted.generatedAt;
+      await existingInsight.save();
+    } else {
+      await Insight.create({
+        meetingId: meeting._id,
+        companyId: meeting.companyId,
+        version: 1,
+        ...extracted,
+      });
+    }
+
+    await setMeetingStage(meeting._id, MEETING_STATUSES.DRAFT_READY, {
+      progress: 100,
+      fields: {
+        insightsReady: true,
+        failureReason: "",
+      },
+    });
+
+    // Notify project managers that draft is ready for review
+    const managerIds = new Set(
+      memberships
+        .filter((m) => m.role === PROJECT_ROLES.MANAGER && m.userId)
+        .map((m) => String(m.userId._id))
+    );
+    managerIds.add(String(meeting.createdBy));
+
+    await Promise.all(
+      [...managerIds].map((uid) =>
+        notificationService.createNotification({
+          companyId: meeting.companyId,
+          userId: uid,
+          type: NOTIFICATION_TYPES.MEETING_READY_FOR_REVIEW,
+          title: `Minutes ready: ${meeting.title}`,
+          body: "AI extraction finished. Review and approve the draft minutes.",
+          link: `/meetings/${meeting._id}/review`,
+        })
+      )
+    );
+  } catch (err) {
+    const reason = err?.message || "Meeting processing failed.";
+    console.error(`[PipelineError] meeting=${key}:`, reason);
+    await setMeetingStage(meetingId, MEETING_STATUSES.FAILED, {
+      progress: 100,
+      stageMessage: reason,
+      fields: { failureReason: reason },
+    });
+  } finally {
+    activeJobs.delete(key);
+    await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+function enqueueMeetingPipeline(meetingId) {
+  setImmediate(() => {
+    runMeetingPipeline(meetingId).catch((err) => {
+      console.error("[PipelineEnqueueError]", err.message);
+    });
+  });
+}
+
+module.exports = {
+  runMeetingPipeline,
+  enqueueMeetingPipeline,
+};
