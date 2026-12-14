@@ -1,12 +1,12 @@
-const express = require("express");
-const taskController = require("../controllers/taskController");
-const { requireAuth, requireProjectRole } = require("../middleware/auth");
-const { validate } = require("../middleware/validate");
-const {
+import express from "express";
+import taskController from "../controllers/taskController.js";
+import { requireAuth, requireProjectRole } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import {
   createTaskSchema,
   updateTaskSchema,
   patchTaskStatusSchema,
-} = require("../validators/task.validators");
+} from "../validators/task.validators.js";
 
 const router = express.Router();
 
@@ -30,6 +30,7 @@ router.patch(
   validate(patchTaskStatusSchema),
   taskController.patchTaskStatus
 );
+router.post("/:taskId/comments", requireAuth, taskController.addComment);
 router.delete("/:taskId", requireAuth, taskController.deleteTask);
 
-module.exports = router;
+export default router;

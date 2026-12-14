@@ -1,8 +1,8 @@
-const fs = require("fs");
-const path = require("path");
-const { execFile } = require("child_process");
-const { promisify } = require("util");
-const ffmpegStatic = require("ffmpeg-static");
+import fs from "fs";
+import path from "path";
+import { execFile } from "child_process";
+import { promisify } from "util";
+import ffmpegStatic from "ffmpeg-static";
 
 const execFileAsync = promisify(execFile);
 const FFMPEG_BIN =
@@ -98,7 +98,12 @@ async function splitAudioIntoChunks(inputPath, workDir, chunkSec = 25) {
   return chunks;
 }
 
-module.exports = {
+export {
+  probeDurationSec,
+  probeDurationMs,
+  splitAudioIntoChunks,
+};
+export default {
   probeDurationSec,
   probeDurationMs,
   splitAudioIntoChunks,

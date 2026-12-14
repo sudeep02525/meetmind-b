@@ -1,21 +1,36 @@
-const { Company } = require("./Company");
-const { User } = require("./User");
-const { RefreshToken } = require("./RefreshToken");
-const { Project } = require("./Project");
-const { ProjectMember } = require("./ProjectMember");
-const { Meeting } = require("./Meeting");
-const { Transcript } = require("./Transcript");
-const { Insight } = require("./Insight");
-const { Task } = require("./Task");
-const { Notification } = require("./Notification");
+import { Company } from "./Company.js";
+import { User } from "./User.js";
+import { RefreshToken } from "./RefreshToken.js";
+import { Project } from "./Project.js";
+import { ProjectMember } from "./ProjectMember.js";
+import { Meeting } from "./Meeting.js";
+import { Speaker } from "./Speaker.js";
+import { Transcript } from "./Transcript.js";
+import { Insight } from "./Insight.js";
+import { Task } from "./Task.js";
+import { Notification } from "./Notification.js";
 
-module.exports = {
+export {
   Company,
   User,
   RefreshToken,
   Project,
   ProjectMember,
   Meeting,
+  Speaker,
+  Transcript,
+  Insight,
+  Task,
+  Notification,
+};
+export default {
+  Company,
+  User,
+  RefreshToken,
+  Project,
+  ProjectMember,
+  Meeting,
+  Speaker,
   Transcript,
   Insight,
   Task,

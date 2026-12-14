@@ -1,5 +1,5 @@
-const authService = require("../services/authService");
-const { sendSuccess } = require("../utils/apiResponse");
+import authService from "../services/authService.js";
+import { sendSuccess } from "../utils/apiResponse.js";
 
 async function registerCompany(req, res) {
   const { tokens, ...session } = await authService.registerCompany({
@@ -45,7 +45,14 @@ async function getMe(req, res) {
   return sendSuccess(res, 200, "Session fetched.", session);
 }
 
-module.exports = {
+export {
+  registerCompany,
+  login,
+  refresh,
+  logout,
+  getMe,
+};
+export default {
   registerCompany,
   login,
   refresh,

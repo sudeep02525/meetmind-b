@@ -1,9 +1,9 @@
-const mongoose = require("mongoose");
-const {
+import mongoose from "mongoose";
+import {
   DECISION_STATUSES,
   ACTION_ITEM_STATUSES,
   TASK_PRIORITIES,
-} = require("../constants/enums");
+} from "../constants/enums.js";
 
 const evidenceSchema = new mongoose.Schema(
   {
@@ -132,4 +132,5 @@ const insightSchema = new mongoose.Schema(
 );
 
 const Insight = mongoose.model("Insight", insightSchema);
-module.exports = { Insight };
+export { Insight };
+export default { Insight };

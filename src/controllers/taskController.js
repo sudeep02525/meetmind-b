@@ -1,5 +1,5 @@
-const taskService = require("../services/taskService");
-const { sendSuccess, sendPaginated } = require("../utils/apiResponse");
+import taskService from "../services/taskService.js";
+import { sendSuccess, sendPaginated } from "../utils/apiResponse.js";
 
 async function listTasks(req, res) {
   const { items, meta } = await taskService.listTasks({
@@ -58,7 +58,27 @@ async function getTaskSummary(req, res) {
   return sendSuccess(res, 200, "Task summary fetched.", data);
 }
 
-module.exports = {
+async function addComment(req, res) {
+  const data = await taskService.addComment({
+    taskId: req.params.taskId,
+    user: req.user,
+    body: req.body,
+  });
+  return sendSuccess(res, 201, "Comment added.", data);
+}
+
+export {
+  addComment,
+  listTasks,
+  createTask,
+  getTask,
+  updateTask,
+  patchTaskStatus,
+  deleteTask,
+  getTaskSummary,
+};
+export default {
+  addComment,
   listTasks,
   createTask,
   getTask,

@@ -1,5 +1,5 @@
-const mongoose = require("mongoose");
-const { PROJECT_ROLES } = require("../constants/enums");
+import mongoose from "mongoose";
+import { PROJECT_ROLES } from "../constants/enums.js";
 
 const projectMemberSchema = new mongoose.Schema(
   {
@@ -32,4 +32,5 @@ const projectMemberSchema = new mongoose.Schema(
 projectMemberSchema.index({ projectId: 1, userId: 1 }, { unique: true });
 
 const ProjectMember = mongoose.model("ProjectMember", projectMemberSchema);
-module.exports = { ProjectMember };
+export { ProjectMember };
+export default { ProjectMember };

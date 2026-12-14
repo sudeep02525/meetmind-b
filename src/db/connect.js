@@ -1,6 +1,6 @@
-const dns = require("dns");
-const mongoose = require("mongoose");
-const { env } = require("../config/env");
+import dns from "dns";
+import mongoose from "mongoose";
+import { env } from "../config/env.js";
 
 let isConnected = false;
 
@@ -40,4 +40,5 @@ async function disconnectDB() {
   }
 }
 
-module.exports = { connectDB, disconnectDB };
+export { connectDB, disconnectDB };
+export default { connectDB, disconnectDB };

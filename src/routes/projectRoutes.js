@@ -1,17 +1,17 @@
-const express = require("express");
-const projectController = require("../controllers/projectController");
-const meetingController = require("../controllers/meetingController");
-const { requireAuth, requireRole, requireProjectRole } = require("../middleware/auth");
-const { validate } = require("../middleware/validate");
-const { aiLimiter } = require("../middleware/rateLimiters");
-const { audioUpload } = require("../middleware/upload");
-const { USER_ROLES, PROJECT_ROLES } = require("../constants/enums");
-const {
+import express from "express";
+import projectController from "../controllers/projectController.js";
+import meetingController from "../controllers/meetingController.js";
+import { requireAuth, requireRole, requireProjectRole } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import { aiLimiter } from "../middleware/rateLimiters.js";
+import { audioUpload } from "../middleware/upload.js";
+import { USER_ROLES, PROJECT_ROLES } from "../constants/enums.js";
+import {
   createProjectSchema,
   updateProjectSchema,
   addProjectMemberSchema,
   updateProjectMemberSchema,
-} = require("../validators/project.validators");
+} from "../validators/project.validators.js";
 
 const router = express.Router();
 
@@ -74,6 +74,13 @@ router.get(
   projectController.getProjectDashboard
 );
 
+router.get(
+  "/:projectId/reports",
+  requireAuth,
+  requireProjectRole(),
+  projectController.getProjectReport
+);
+
 router.post(
   "/:projectId/meetings",
   requireAuth,
@@ -89,4 +96,4 @@ router.get(
   meetingController.listProjectMeetings
 );
 
-module.exports = router;
+export default router;

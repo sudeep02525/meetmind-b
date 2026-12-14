@@ -1,15 +1,15 @@
-const mongoose = require("mongoose");
-const { Task, Project, ProjectMember, Meeting } = require("../models");
-const {
+import mongoose from "mongoose";
+import { Task, Project, ProjectMember, Meeting } from "../models/index.js";
+import {
   USER_ROLES,
   PROJECT_ROLES,
   TASK_STATUSES,
   NOTIFICATION_TYPES,
-} = require("../constants/enums");
-const { ApiError } = require("../utils/ApiError");
-const { buildPagination, buildMeta } = require("../utils/apiResponse");
-const { escapeRegex } = require("../utils/crypto");
-const notificationService = require("./notificationService");
+} from "../constants/enums.js";
+import { ApiError } from "../utils/ApiError.js";
+import { buildPagination, buildMeta } from "../utils/apiResponse.js";
+import { escapeRegex } from "../utils/crypto.js";
+import notificationService from "./notificationService.js";
 
 function formatTask(t) {
   const projectObj =
@@ -451,7 +451,49 @@ async function getTaskSummary({ user }) {
   };
 }
 
-module.exports = {
+async function addComment({ taskId, user, body }) {
+  const text = String(body?.body ?? body?.text ?? "").trim();
+  if (text.length < 1 || text.length > 2000) {
+    throw ApiError.validation("Please check the highlighted fields.", [
+      { field: "body", message: "Comment must be 1–2000 characters." },
+    ]);
+  }
+
+  const { task } = await resolveTaskAuthorization({ taskId, user });
+  if (!Array.isArray(task.comments)) task.comments = [];
+
+  task.comments.push({
+    authorId: user._id,
+    authorName: user.name || "",
+    body: text,
+  });
+  await task.save();
+
+  const saved = task.comments[task.comments.length - 1];
+  return {
+    taskId: String(task._id),
+    comment: {
+      _id: saved._id,
+      author: { _id: saved.authorId, name: saved.authorName },
+      body: saved.body,
+      createdAt: saved.createdAt,
+    },
+    commentCount: task.comments.length,
+  };
+}
+
+export {
+  addComment,
+  listTasks,
+  createTask,
+  getTaskDetail,
+  updateTask,
+  patchTaskStatus,
+  deleteTask,
+  getTaskSummary,
+};
+export default {
+  addComment,
   listTasks,
   createTask,
   getTaskDetail,

@@ -1,5 +1,5 @@
-const mongoose = require("mongoose");
-const { USER_ROLES, USER_STATUSES } = require("../constants/enums");
+import mongoose from "mongoose";
+import { USER_ROLES, USER_STATUSES } from "../constants/enums.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -68,4 +68,5 @@ userSchema.index({ companyId: 1, status: 1 });
 userSchema.index({ inviteToken: 1 }, { sparse: true });
 
 const User = mongoose.model("User", userSchema);
-module.exports = { User };
+export { User };
+export default { User };

@@ -1,9 +1,9 @@
-const assert = require("assert");
-const mongoose = require("mongoose");
-const { app } = require("../app");
-const { connectDB, disconnectDB } = require("../db/connect");
-const { Meeting, Transcript, Insight } = require("../models");
-const { MEETING_STATUSES, DECISION_STATUSES, ACTION_ITEM_STATUSES } = require("../constants/enums");
+import assert from "assert";
+import mongoose from "mongoose";
+import { app } from "../app.js";
+import { connectDB, disconnectDB } from "../db/connect.js";
+import { Meeting, Transcript, Insight } from "../models/index.js";
+import { MEETING_STATUSES, DECISION_STATUSES, ACTION_ITEM_STATUSES } from "../constants/enums.js";
 
 const TEST_URI = process.env.SMOKE_MONGODB_URI || "mongodb://127.0.0.1:27017/meetmind_smoke_test";
 

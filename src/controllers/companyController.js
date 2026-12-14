@@ -1,6 +1,6 @@
-const companyService = require("../services/companyService");
-const authService = require("../services/authService");
-const { sendSuccess } = require("../utils/apiResponse");
+import companyService from "../services/companyService.js";
+import authService from "../services/authService.js";
+import { sendSuccess } from "../utils/apiResponse.js";
 
 async function getMyCompany(req, res) {
   return sendSuccess(res, 200, "Company fetched.", {
@@ -23,7 +23,12 @@ async function getCompanyDashboard(req, res) {
   return sendSuccess(res, 200, "Company dashboard fetched.", data);
 }
 
-module.exports = {
+export {
+  getMyCompany,
+  updateMyCompany,
+  getCompanyDashboard,
+};
+export default {
   getMyCompany,
   updateMyCompany,
   getCompanyDashboard,

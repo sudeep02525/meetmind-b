@@ -1,7 +1,7 @@
-const multer = require("multer");
-const { ZodError } = require("zod");
-const { ApiError } = require("../utils/ApiError");
-const { env } = require("../config/env");
+import multer from "multer";
+import { ZodError } from "zod";
+import { ApiError } from "../utils/ApiError.js";
+import { env } from "../config/env.js";
 
 function notFoundHandler(_req, _res, next) {
   next(ApiError.notFound("Endpoint not found."));
@@ -76,4 +76,5 @@ function errorHandler(err, _req, res, _next) {
   return res.status(status).json(payload);
 }
 
-module.exports = { notFoundHandler, errorHandler };
+export { notFoundHandler, errorHandler };
+export default { notFoundHandler, errorHandler };

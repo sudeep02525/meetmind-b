@@ -1,6 +1,6 @@
-const userService = require("../services/userService");
-const authService = require("../services/authService");
-const { sendSuccess, sendPaginated } = require("../utils/apiResponse");
+import userService from "../services/userService.js";
+import authService from "../services/authService.js";
+import { sendSuccess, sendPaginated } from "../utils/apiResponse.js";
 
 async function listUsers(req, res) {
   const { items, meta } = await userService.listUsers({
@@ -61,7 +61,16 @@ async function updateMe(req, res) {
   return sendSuccess(res, 200, "Profile updated.", data);
 }
 
-module.exports = {
+export {
+  listUsers,
+  inviteUser,
+  acceptInvite,
+  updateUser,
+  deactivateUser,
+  getMe,
+  updateMe,
+};
+export default {
   listUsers,
   inviteUser,
   acceptInvite,

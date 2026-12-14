@@ -1,4 +1,4 @@
-const { z } = require("zod");
+import { z } from "zod";
 
 const updateCompanySchema = {
   body: z.object({
@@ -28,4 +28,5 @@ const updateCompanySchema = {
   }),
 };
 
-module.exports = { updateCompanySchema };
+export { updateCompanySchema };
+export default { updateCompanySchema };

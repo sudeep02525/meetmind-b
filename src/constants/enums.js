@@ -30,6 +30,18 @@ const MEETING_STATUSES = {
   FAILED: "failed",
 };
 
+// The project guide names the pipeline slightly differently from the API.
+// Both are accepted on input; responses always use the internal name.
+const MEETING_STATUS_ALIASES = {
+  created: "draft",
+  uploading: "draft",
+  queued: "uploaded",
+  transcript_ready: "analyzing",
+  review_required: "draft_ready",
+  completed: "approved",
+  retrying: "transcribing",
+};
+
 const MEETING_STAGE_META = {
   uploaded: { progress: 10, stageMessage: "Audio received" },
   transcribing: { progress: 35, stageMessage: "Converting speech to text" },
@@ -102,7 +114,24 @@ const ALLOWED_AUDIO_MIMES = new Set([
   "application/octet-stream",
 ]);
 
-module.exports = {
+export {
+  MEETING_STATUS_ALIASES,
+  USER_ROLES,
+  USER_STATUSES,
+  PROJECT_ROLES,
+  PROJECT_STATUSES,
+  MEETING_STATUSES,
+  MEETING_STAGE_META,
+  DECISION_STATUSES,
+  ACTION_ITEM_STATUSES,
+  TASK_STATUSES,
+  TASK_PRIORITIES,
+  NOTIFICATION_TYPES,
+  ALLOWED_AUDIO_EXTENSIONS,
+  ALLOWED_AUDIO_MIMES,
+};
+export default {
+  MEETING_STATUS_ALIASES,
   USER_ROLES,
   USER_STATUSES,
   PROJECT_ROLES,

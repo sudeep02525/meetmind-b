@@ -1,4 +1,4 @@
-const crypto = require("crypto");
+import crypto from "crypto";
 
 function sha256(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex");
@@ -20,7 +20,13 @@ function escapeRegex(str) {
   return String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-module.exports = {
+export {
+  sha256,
+  generateOpaqueToken,
+  slugify,
+  escapeRegex,
+};
+export default {
   sha256,
   generateOpaqueToken,
   slugify,

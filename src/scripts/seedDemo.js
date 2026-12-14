@@ -1,11 +1,11 @@
-const fs = require("fs");
-const path = require("path");
-const bcrypt = require("bcryptjs");
-const { execFile } = require("child_process");
-const { promisify } = require("util");
-const { env } = require("../config/env");
-const { connectDB, disconnectDB } = require("../db/connect");
-const {
+import fs from "fs";
+import path from "path";
+import bcrypt from "bcryptjs";
+import { execFile } from "child_process";
+import { promisify } from "util";
+import { env } from "../config/env.js";
+import { connectDB, disconnectDB } from "../db/connect.js";
+import {
   Company,
   User,
   Project,
@@ -15,8 +15,8 @@ const {
   Insight,
   Task,
   Notification,
-} = require("../models");
-const {
+} from "../models/index.js";
+import {
   USER_ROLES,
   USER_STATUSES,
   PROJECT_ROLES,
@@ -26,7 +26,7 @@ const {
   TASK_STATUSES,
   TASK_PRIORITIES,
   NOTIFICATION_TYPES,
-} = require("../constants/enums");
+} from "../constants/enums.js";
 
 const execFileAsync = promisify(execFile);
 

@@ -1,5 +1,5 @@
-const mongoose = require("mongoose");
-const { TASK_STATUSES, TASK_PRIORITIES } = require("../constants/enums");
+import mongoose from "mongoose";
+import { TASK_STATUSES, TASK_PRIORITIES } from "../constants/enums.js";
 
 const taskEvidenceSchema = new mongoose.Schema(
   {
@@ -9,6 +9,19 @@ const taskEvidenceSchema = new mongoose.Schema(
     speaker: { type: String, default: "" },
   },
   { _id: false }
+);
+
+const taskCommentSchema = new mongoose.Schema(
+  {
+    authorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    authorName: { type: String, default: "" },
+    body: { type: String, required: true, trim: true, maxlength: 2000 },
+  },
+  { timestamps: true }
 );
 
 const taskSchema = new mongoose.Schema(
@@ -82,6 +95,10 @@ const taskSchema = new mongoose.Schema(
       type: [taskEvidenceSchema],
       default: [],
     },
+    comments: {
+      type: [taskCommentSchema],
+      default: [],
+    },
     completedAt: {
       type: Date,
       default: null,
@@ -109,4 +126,5 @@ taskSchema.index({ companyId: 1, assigneeId: 1, status: 1 });
 taskSchema.index({ companyId: 1, code: 1 }, { unique: true });
 
 const Task = mongoose.model("Task", taskSchema);
-module.exports = { Task };
+export { Task };
+export default { Task };

@@ -1,5 +1,5 @@
-const { z } = require("zod");
-const { PROJECT_ROLES, PROJECT_STATUSES } = require("../constants/enums");
+import { z } from "zod";
+import { PROJECT_ROLES, PROJECT_STATUSES } from "../constants/enums.js";
 
 const createProjectSchema = {
   body: z.object({
@@ -58,7 +58,13 @@ const updateProjectMemberSchema = {
   }),
 };
 
-module.exports = {
+export {
+  createProjectSchema,
+  updateProjectSchema,
+  addProjectMemberSchema,
+  updateProjectMemberSchema,
+};
+export default {
   createProjectSchema,
   updateProjectSchema,
   addProjectMemberSchema,

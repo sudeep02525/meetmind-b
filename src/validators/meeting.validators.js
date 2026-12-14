@@ -1,9 +1,9 @@
-const { z } = require("zod");
-const {
+import { z } from "zod";
+import {
   DECISION_STATUSES,
   ACTION_ITEM_STATUSES,
   TASK_PRIORITIES,
-} = require("../constants/enums");
+} from "../constants/enums.js";
 
 const updateMeetingMetaSchema = {
   body: z
@@ -75,7 +75,12 @@ const approveMeetingSchema = {
     .default({}),
 };
 
-module.exports = {
+export {
+  updateMeetingMetaSchema,
+  updateInsightsSchema,
+  approveMeetingSchema,
+};
+export default {
   updateMeetingMetaSchema,
   updateInsightsSchema,
   approveMeetingSchema,

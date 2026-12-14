@@ -1,10 +1,10 @@
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const { env } = require("../config/env");
-const { Company, User, RefreshToken, ProjectMember } = require("../models");
-const { USER_ROLES, USER_STATUSES } = require("../constants/enums");
-const { ApiError } = require("../utils/ApiError");
-const { sha256, generateOpaqueToken, slugify } = require("../utils/crypto");
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { env } from "../config/env.js";
+import { Company, User, RefreshToken, ProjectMember } from "../models/index.js";
+import { USER_ROLES, USER_STATUSES } from "../constants/enums.js";
+import { ApiError } from "../utils/ApiError.js";
+import { sha256, generateOpaqueToken, slugify } from "../utils/crypto.js";
 
 function sanitizeUser(userDoc) {
   return {
@@ -260,7 +260,19 @@ async function logout({ rawRefreshToken }) {
   }
 }
 
-module.exports = {
+export {
+  sanitizeUser,
+  sanitizeCompany,
+  createSessionTokens,
+  setAuthCookies,
+  clearAuthCookies,
+  buildSessionPayload,
+  registerCompany,
+  login,
+  refreshSession,
+  logout,
+};
+export default {
   sanitizeUser,
   sanitizeCompany,
   createSessionTokens,

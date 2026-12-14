@@ -60,4 +60,5 @@ class ApiError extends Error {
   }
 }
 
-module.exports = { ApiError };
+export { ApiError };
+export default { ApiError };

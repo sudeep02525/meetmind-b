@@ -1,4 +1,4 @@
-const { z } = require("zod");
+import { z } from "zod";
 
 const passwordSchema = z
   .string()
@@ -30,7 +30,12 @@ const loginSchema = {
   }),
 };
 
-module.exports = {
+export {
+  passwordSchema,
+  registerCompanySchema,
+  loginSchema,
+};
+export default {
   passwordSchema,
   registerCompanySchema,
   loginSchema,

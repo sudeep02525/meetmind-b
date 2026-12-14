@@ -1,4 +1,4 @@
-const rateLimit = require("express-rate-limit");
+import rateLimit from "express-rate-limit";
 
 function createLimiter(windowMs, max, message) {
   return rateLimit({
@@ -28,4 +28,5 @@ const aiLimiter = createLimiter(
   "Too many meeting processing requests. Please wait a moment and try again."
 );
 
-module.exports = { authLimiter, aiLimiter };
+export { authLimiter, aiLimiter };
+export default { authLimiter, aiLimiter };

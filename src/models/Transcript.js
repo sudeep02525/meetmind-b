@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const segmentSchema = new mongoose.Schema(
   {
@@ -58,4 +58,5 @@ const transcriptSchema = new mongoose.Schema(
 );
 
 const Transcript = mongoose.model("Transcript", transcriptSchema);
-module.exports = { Transcript };
+export { Transcript };
+export default { Transcript };

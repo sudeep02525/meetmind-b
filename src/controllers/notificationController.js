@@ -1,5 +1,5 @@
-const notificationService = require("../services/notificationService");
-const { sendSuccess, sendPaginated } = require("../utils/apiResponse");
+import notificationService from "../services/notificationService.js";
+import { sendSuccess, sendPaginated } from "../utils/apiResponse.js";
 
 async function listNotifications(req, res) {
   const { items, meta } = await notificationService.listNotifications({
@@ -35,7 +35,13 @@ async function markAllRead(req, res) {
   return sendSuccess(res, 200, "All notifications marked as read.", data);
 }
 
-module.exports = {
+export {
+  listNotifications,
+  getUnreadCount,
+  markRead,
+  markAllRead,
+};
+export default {
   listNotifications,
   getUnreadCount,
   markRead,

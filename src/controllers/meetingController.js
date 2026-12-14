@@ -1,7 +1,17 @@
-const meetingService = require("../services/meetingService");
-const pdfService = require("../services/pdfService");
-const { PROJECT_ROLES } = require("../constants/enums");
-const { sendSuccess, sendPaginated } = require("../utils/apiResponse");
+import fs from "fs";
+import meetingService from "../services/meetingService.js";
+import speakerService from "../services/speakerService.js";
+import evidenceService from "../services/evidenceService.js";
+import uploadService from "../services/uploadService.js";
+import audioService from "../services/audioService.js";
+import { Meeting } from "../models/Meeting.js";
+import { ProjectMember } from "../models/ProjectMember.js";
+import { Transcript } from "../models/Transcript.js";
+import { Insight } from "../models/Insight.js";
+import { ApiError } from "../utils/ApiError.js";
+import pdfService from "../services/pdfService.js";
+import { PROJECT_ROLES } from "../constants/enums.js";
+import { sendSuccess, sendPaginated } from "../utils/apiResponse.js";
 
 async function createMeeting(req, res) {
   const data = await meetingService.createMeeting({
@@ -142,7 +152,138 @@ async function deleteMeeting(req, res) {
   return sendSuccess(res, 200, "Meeting deleted.", data);
 }
 
-module.exports = {
+
+async function assertCanEditMeeting({ meeting, user }) {
+  if (user.role === "company_admin") return;
+  const membership = await ProjectMember.findOne({
+    projectId: meeting.projectId,
+    userId: user._id,
+  }).lean();
+  if (!membership || membership.role !== PROJECT_ROLES.MANAGER) {
+    throw ApiError.forbidden("Only a project manager can change this meeting.");
+  }
+}
+
+async function listSpeakers(req, res) {
+  const { meeting } = await meetingService.resolveAuthorizedMeeting({
+    meetingId: req.params.meetingId,
+    user: req.user,
+  });
+  const items = await speakerService.listSpeakers({ meeting });
+  return sendSuccess(res, 200, "Speakers fetched.", { items });
+}
+
+async function mapSpeaker(req, res) {
+  const { meeting } = await meetingService.resolveAuthorizedMeeting({
+    meetingId: req.params.meetingId,
+    user: req.user,
+  });
+  await assertCanEditMeeting({ meeting, user: req.user });
+
+  const data = await speakerService.mapSpeaker({
+    meeting,
+    speakerId: req.params.speakerId,
+    mappedUserId: req.body.mappedUserId || null,
+    displayName: req.body.displayName,
+    actor: req.user,
+  });
+  return sendSuccess(res, 200, "Speaker updated.", data);
+}
+
+async function getEvidence(req, res) {
+  const { meeting } = await meetingService.resolveAuthorizedMeeting({
+    meetingId: req.params.meetingId,
+    user: req.user,
+  });
+  const data = await evidenceService.getEvidence({
+    meeting,
+    evidenceId: req.params.evidenceId,
+  });
+  return sendSuccess(res, 200, "Evidence fetched.", data);
+}
+
+async function createUploadTarget(req, res) {
+  const { meeting } = await meetingService.resolveAuthorizedMeeting({
+    meetingId: req.params.meetingId,
+    user: req.user,
+  });
+  const data = uploadService.createUploadTarget({ meeting, user: req.user });
+  return sendSuccess(res, 200, "Upload target created.", data);
+}
+
+/**
+ * Token-authenticated audio upload (no cookie needed), for mobile clients.
+ * Verifies the signed token, stores the file, then hands the meeting back to
+ * the normal pipeline via POST /meetings/:id/reprocess.
+ */
+async function attachAudio(req, res) {
+  const payload = uploadService.verifyUploadToken(
+    req.headers["x-upload-token"] || req.query.token
+  );
+  if (!req.file) {
+    throw ApiError.audioRequired("Attach the audio file as multipart field 'audio'.");
+  }
+  if (String(payload.meetingId) !== String(req.params.meetingId)) {
+    throw ApiError.forbidden("This upload token is for a different meeting.");
+  }
+
+  const meeting = await Meeting.findOne({
+    _id: payload.meetingId,
+    companyId: payload.companyId,
+  });
+  if (!meeting) throw ApiError.notFound("Meeting not found.");
+
+  const durationSec = await audioService.probeDurationSec(req.file.path);
+
+  meeting.audio = {
+    key: req.file.path,
+    url: `/api/v1/meetings/${meeting._id}/audio`,
+    mimeType: req.file.mimetype || "audio/webm",
+    sizeBytes: req.file.size || 0,
+    originalName: req.file.originalname || "recording.webm",
+  };
+  meeting.durationSec = durationSec;
+  meeting.status = "uploaded";
+  meeting.progress = 10;
+  meeting.stageMessage = "Audio received";
+  meeting.failureReason = "";
+  await meeting.save();
+
+  return sendSuccess(res, 200, "Audio attached.", {
+    meeting: { _id: meeting._id, status: meeting.status, durationSec },
+    next: `POST /api/v1/meetings/${meeting._id}/reprocess`,
+  });
+}
+
+/** Retention: remove the recording and everything derived from it. */
+async function deleteRecording(req, res) {
+  const { meeting } = await meetingService.resolveAuthorizedMeeting({
+    meetingId: req.params.meetingId,
+    user: req.user,
+  });
+  await assertCanEditMeeting({ meeting, user: req.user });
+
+  await uploadService.removeStoredFile(meeting.audio?.key);
+
+  await Promise.all([
+    Transcript.deleteOne({ meetingId: meeting._id }),
+    Insight.deleteOne({ meetingId: meeting._id }),
+  ]);
+
+  meeting.audio = { key: "", url: "", mimeType: "", sizeBytes: 0, originalName: "" };
+  meeting.transcriptReady = false;
+  meeting.insightsReady = false;
+  meeting.status = "draft";
+  meeting.progress = 0;
+  meeting.stageMessage = "Recording deleted";
+  await meeting.save();
+
+  return sendSuccess(res, 200, "Recording and derived data deleted.", {
+    meeting: { _id: meeting._id, status: meeting.status },
+  });
+}
+
+export {
   createMeeting,
   listProjectMeetings,
   getMeeting,
@@ -156,4 +297,31 @@ module.exports = {
   reprocessMeeting,
   updateMeeting,
   deleteMeeting,
+  listSpeakers,
+  mapSpeaker,
+  getEvidence,
+  createUploadTarget,
+  attachAudio,
+  deleteRecording,
+};
+export default {
+  createMeeting,
+  listProjectMeetings,
+  getMeeting,
+  getMeetingStatus,
+  getTranscript,
+  getAudio,
+  getMom,
+  getMomPdf,
+  updateInsights,
+  approveMeeting,
+  reprocessMeeting,
+  updateMeeting,
+  deleteMeeting,
+  listSpeakers,
+  mapSpeaker,
+  getEvidence,
+  createUploadTarget,
+  attachAudio,
+  deleteRecording,
 };

@@ -1,6 +1,6 @@
-const fs = require("fs");
-const mongoose = require("mongoose");
-const {
+import fs from "fs";
+import mongoose from "mongoose";
+import {
   Meeting,
   Project,
   ProjectMember,
@@ -8,20 +8,20 @@ const {
   Insight,
   Task,
   User,
-} = require("../models");
-const {
+} from "../models/index.js";
+import {
   USER_ROLES,
   PROJECT_ROLES,
   MEETING_STATUSES,
   ACTION_ITEM_STATUSES,
   NOTIFICATION_TYPES,
-} = require("../constants/enums");
-const { ApiError } = require("../utils/ApiError");
-const { buildPagination, buildMeta } = require("../utils/apiResponse");
-const { escapeRegex } = require("../utils/crypto");
-const audioService = require("./audioService");
-const pipelineService = require("./pipelineService");
-const notificationService = require("./notificationService");
+} from "../constants/enums.js";
+import { ApiError } from "../utils/ApiError.js";
+import { buildPagination, buildMeta } from "../utils/apiResponse.js";
+import { escapeRegex } from "../utils/crypto.js";
+import audioService from "./audioService.js";
+import pipelineService from "./pipelineService.js";
+import notificationService from "./notificationService.js";
 
 /**
  * Loads a meeting scoped by companyId and checks the user's project membership/role.
@@ -749,7 +749,22 @@ async function deleteMeeting({ meeting }) {
   return { deleted: true };
 }
 
-module.exports = {
+export {
+  resolveAuthorizedMeeting,
+  createMeeting,
+  listProjectMeetings,
+  getMeetingDetail,
+  getMeetingStatus,
+  getMeetingTranscript,
+  streamMeetingAudio,
+  getMeetingMom,
+  updateInsights,
+  approveMeeting,
+  reprocessMeeting,
+  updateMeetingMeta,
+  deleteMeeting,
+};
+export default {
   resolveAuthorizedMeeting,
   createMeeting,
   listProjectMeetings,

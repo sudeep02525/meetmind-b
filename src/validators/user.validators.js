@@ -1,6 +1,6 @@
-const { z } = require("zod");
-const { USER_ROLES, USER_STATUSES } = require("../constants/enums");
-const { passwordSchema } = require("./auth.validators");
+import { z } from "zod";
+import { USER_ROLES, USER_STATUSES } from "../constants/enums.js";
+import { passwordSchema } from "./auth.validators.js";
 
 const inviteUserSchema = {
   body: z.object({
@@ -52,7 +52,13 @@ const updateMeSchema = {
   }),
 };
 
-module.exports = {
+export {
+  inviteUserSchema,
+  acceptInviteSchema,
+  updateUserSchema,
+  updateMeSchema,
+};
+export default {
   inviteUserSchema,
   acceptInviteSchema,
   updateUserSchema,

@@ -1,5 +1,5 @@
-const mongoose = require("mongoose");
-const { MEETING_STATUSES } = require("../constants/enums");
+import mongoose from "mongoose";
+import { MEETING_STATUSES } from "../constants/enums.js";
 
 const meetingSchema = new mongoose.Schema(
   {
@@ -118,4 +118,5 @@ meetingSchema.index({ companyId: 1, projectId: 1, createdAt: -1 });
 meetingSchema.index({ companyId: 1, status: 1 });
 
 const Meeting = mongoose.model("Meeting", meetingSchema);
-module.exports = { Meeting };
+export { Meeting };
+export default { Meeting };

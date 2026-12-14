@@ -1,4 +1,4 @@
-const { ApiError } = require("../utils/ApiError");
+import { ApiError } from "../utils/ApiError.js";
 
 function formatZodIssues(issues) {
   return issues.map((issue) => ({
@@ -50,4 +50,5 @@ function validate(schemas = {}) {
   };
 }
 
-module.exports = { validate };
+export { validate };
+export default { validate };

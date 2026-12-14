@@ -1,5 +1,5 @@
-const { z } = require("zod");
-const { TASK_STATUSES, TASK_PRIORITIES } = require("../constants/enums");
+import { z } from "zod";
+import { TASK_STATUSES, TASK_PRIORITIES } from "../constants/enums.js";
 
 const createTaskSchema = {
   body: z.object({
@@ -33,7 +33,12 @@ const patchTaskStatusSchema = {
   }),
 };
 
-module.exports = {
+export {
+  createTaskSchema,
+  updateTaskSchema,
+  patchTaskStatusSchema,
+};
+export default {
   createTaskSchema,
   updateTaskSchema,
   patchTaskStatusSchema,

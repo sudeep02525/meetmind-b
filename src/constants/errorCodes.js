@@ -16,4 +16,5 @@ const ERROR_CODES = {
   INTERNAL_ERROR: { code: "INTERNAL_ERROR", status: 500 },
 };
 
-module.exports = { ERROR_CODES };
+export { ERROR_CODES };
+export default { ERROR_CODES };

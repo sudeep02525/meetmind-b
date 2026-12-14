@@ -1,5 +1,5 @@
-const PDFDocument = require("pdfkit");
-const { DateTime } = require("luxon");
+import PDFDocument from "pdfkit";
+import { DateTime } from "luxon";
 
 function formatDate(dateVal, timezone = "Asia/Kolkata") {
   if (!dateVal) return "—";
@@ -126,4 +126,5 @@ function streamMomPdf(res, { company, project, meeting, insights, attendees }) {
   doc.end();
 }
 
-module.exports = { streamMomPdf };
+export { streamMomPdf };
+export default { streamMomPdf };

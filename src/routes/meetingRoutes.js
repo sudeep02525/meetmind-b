@@ -1,14 +1,15 @@
-const express = require("express");
-const meetingController = require("../controllers/meetingController");
-const { requireAuth, requireRole } = require("../middleware/auth");
-const { validate } = require("../middleware/validate");
-const { aiLimiter } = require("../middleware/rateLimiters");
-const { USER_ROLES } = require("../constants/enums");
-const {
+import express from "express";
+import meetingController from "../controllers/meetingController.js";
+import { requireAuth, requireRole } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import { aiLimiter } from "../middleware/rateLimiters.js";
+import { audioUpload } from "../middleware/upload.js";
+import { USER_ROLES } from "../constants/enums.js";
+import {
   updateMeetingMetaSchema,
   updateInsightsSchema,
   approveMeetingSchema,
-} = require("../validators/meeting.validators");
+} from "../validators/meeting.validators.js";
 
 const router = express.Router();
 
@@ -18,6 +19,24 @@ router.get("/:meetingId/transcript", requireAuth, meetingController.getTranscrip
 router.get("/:meetingId/audio", requireAuth, meetingController.getAudio);
 router.get("/:meetingId/mom", requireAuth, meetingController.getMom);
 router.get("/:meetingId/mom.pdf", requireAuth, meetingController.getMomPdf);
+
+// speakers (diarization labels -> real project members)
+router.get("/:meetingId/speakers", requireAuth, meetingController.listSpeakers);
+router.patch("/:meetingId/speakers/:speakerId", requireAuth, meetingController.mapSpeaker);
+
+// evidence: one transcript moment, with the claims that cite it
+router.get("/:meetingId/evidence/:evidenceId", requireAuth, meetingController.getEvidence);
+
+// upload-url flow (token authorises the upload, no cookie needed)
+router.post("/:meetingId/upload-url", requireAuth, meetingController.createUploadTarget);
+router.post(
+  "/:meetingId/audio/upload",
+  audioUpload.single("audio"),
+  meetingController.attachAudio
+);
+
+// retention: remove the recording and derived data
+router.delete("/:meetingId/recording", requireAuth, meetingController.deleteRecording);
 
 router.patch(
   "/:meetingId/insights",
@@ -50,4 +69,4 @@ router.delete(
   meetingController.deleteMeeting
 );
 
-module.exports = router;
+export default router;

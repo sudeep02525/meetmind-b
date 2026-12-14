@@ -1,13 +1,13 @@
-const bcrypt = require("bcryptjs");
-const mongoose = require("mongoose");
-const { env } = require("../config/env");
-const { User, Company, ProjectMember } = require("../models");
-const { USER_ROLES, USER_STATUSES, NOTIFICATION_TYPES } = require("../constants/enums");
-const { ApiError } = require("../utils/ApiError");
-const { sha256, generateOpaqueToken, escapeRegex } = require("../utils/crypto");
-const { buildPagination, buildMeta } = require("../utils/apiResponse");
-const authService = require("./authService");
-const notificationService = require("./notificationService");
+import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
+import { env } from "../config/env.js";
+import { User, Company, ProjectMember } from "../models/index.js";
+import { USER_ROLES, USER_STATUSES, NOTIFICATION_TYPES } from "../constants/enums.js";
+import { ApiError } from "../utils/ApiError.js";
+import { sha256, generateOpaqueToken, escapeRegex } from "../utils/crypto.js";
+import { buildPagination, buildMeta } from "../utils/apiResponse.js";
+import authService from "./authService.js";
+import notificationService from "./notificationService.js";
 
 async function listUsers({ companyId, query }) {
   const { page, limit, skip } = buildPagination(query);
@@ -213,7 +213,15 @@ async function updateMe({ userId, name, avatarUrl, currentPassword, newPassword 
   return { user: authService.sanitizeUser(user) };
 }
 
-module.exports = {
+export {
+  listUsers,
+  inviteUser,
+  acceptInvite,
+  updateUser,
+  deactivateUser,
+  updateMe,
+};
+export default {
   listUsers,
   inviteUser,
   acceptInvite,

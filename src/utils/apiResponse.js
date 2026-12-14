@@ -31,7 +31,13 @@ function buildMeta(page, limit, total) {
   return { page, limit, total, totalPages };
 }
 
-module.exports = {
+export {
+  sendSuccess,
+  sendPaginated,
+  buildPagination,
+  buildMeta,
+};
+export default {
   sendSuccess,
   sendPaginated,
   buildPagination,

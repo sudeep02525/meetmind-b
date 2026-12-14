@@ -1,8 +1,8 @@
-const mongoose = require("mongoose");
-const { Meeting, Insight, Task, Project, ProjectMember } = require("../models");
-const { USER_ROLES, MEETING_STATUSES, DECISION_STATUSES } = require("../constants/enums");
-const { escapeRegex } = require("../utils/crypto");
-const { ApiError } = require("../utils/ApiError");
+import mongoose from "mongoose";
+import { Meeting, Insight, Task, Project, ProjectMember } from "../models/index.js";
+import { USER_ROLES, MEETING_STATUSES, DECISION_STATUSES } from "../constants/enums.js";
+import { escapeRegex } from "../utils/crypto.js";
+import { ApiError } from "../utils/ApiError.js";
 
 async function searchMemory({ user, q, projectId }) {
   const term = String(q || "").trim();
@@ -119,4 +119,5 @@ async function searchMemory({ user, q, projectId }) {
   };
 }
 
-module.exports = { searchMemory };
+export { searchMemory };
+export default { searchMemory };

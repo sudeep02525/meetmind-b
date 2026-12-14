@@ -1,5 +1,5 @@
-const mongoose = require("mongoose");
-const { PROJECT_STATUSES } = require("../constants/enums");
+import mongoose from "mongoose";
+import { PROJECT_STATUSES } from "../constants/enums.js";
 
 const projectSchema = new mongoose.Schema(
   {
@@ -51,4 +51,5 @@ const projectSchema = new mongoose.Schema(
 projectSchema.index({ companyId: 1, key: 1 }, { unique: true });
 
 const Project = mongoose.model("Project", projectSchema);
-module.exports = { Project };
+export { Project };
+export default { Project };

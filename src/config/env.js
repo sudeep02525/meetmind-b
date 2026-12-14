@@ -1,5 +1,9 @@
-const path = require("path");
-require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
+import path from "path";
+import { fileURLToPath } from "url";
+import dotenv from "dotenv";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 const NODE_ENV = process.env.NODE_ENV || "development";
 const IS_PROD = NODE_ENV === "production";
@@ -32,6 +36,12 @@ const env = {
   uploadDir: path.resolve(process.cwd(), process.env.UPLOAD_DIR || "uploads"),
   maxUploadMb: Number.parseInt(process.env.MAX_UPLOAD_MB || "100", 10),
   sarvamApiKey: process.env.SARVAM_API_KEY || "",
+  sarvamSttStrategy: (process.env.SARVAM_STT_STRATEGY || "batch").toLowerCase(),
+  sarvamSttMode: process.env.SARVAM_STT_MODE || "codemix",
+  sarvamNumSpeakers: Number.parseInt(process.env.SARVAM_NUM_SPEAKERS || "0", 10) || 0,
+  sarvamBatchPollMs: Number.parseInt(process.env.SARVAM_BATCH_POLL_MS || "3000", 10),
+  sarvamBatchTimeoutMs: Number.parseInt(process.env.SARVAM_BATCH_TIMEOUT_MS || "480000", 10),
+  aiMaxChunks: Number.parseInt(process.env.AI_MAX_CHUNKS || "40", 10),
   sarvamSttModel: process.env.SARVAM_STT_MODEL || "saaras:v4",
   sarvamLlmModel: process.env.SARVAM_LLM_MODEL || "sarvam-105b",
   cookieSecure:
@@ -45,4 +55,5 @@ if (IS_PROD && (!process.env.JWT_ACCESS_SECRET || !process.env.JWT_REFRESH_SECRE
   throw new Error("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be set in production.");
 }
 
-module.exports = { env };
+export { env };
+export default env;

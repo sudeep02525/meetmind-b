@@ -1,6 +1,6 @@
-const { Notification } = require("../models");
-const { buildPagination, buildMeta } = require("../utils/apiResponse");
-const { ApiError } = require("../utils/ApiError");
+import { Notification } from "../models/index.js";
+import { buildPagination, buildMeta } from "../utils/apiResponse.js";
+import { ApiError } from "../utils/ApiError.js";
 
 async function createNotification({ companyId, userId, type, title, body = "", link = "" }) {
   if (!companyId || !userId) return null;
@@ -68,7 +68,14 @@ async function markAllAsRead({ companyId, userId }) {
   return { updatedCount: result.modifiedCount || 0 };
 }
 
-module.exports = {
+export {
+  createNotification,
+  listNotifications,
+  getUnreadCount,
+  markAsRead,
+  markAllAsRead,
+};
+export default {
   createNotification,
   listNotifications,
   getUnreadCount,

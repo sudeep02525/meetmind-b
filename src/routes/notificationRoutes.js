@@ -1,6 +1,6 @@
-const express = require("express");
-const notificationController = require("../controllers/notificationController");
-const { requireAuth } = require("../middleware/auth");
+import express from "express";
+import notificationController from "../controllers/notificationController.js";
+import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -9,4 +9,4 @@ router.get("/unread-count", requireAuth, notificationController.getUnreadCount);
 router.patch("/read-all", requireAuth, notificationController.markAllRead);
 router.patch("/:notificationId/read", requireAuth, notificationController.markRead);
 
-module.exports = router;
+export default router;

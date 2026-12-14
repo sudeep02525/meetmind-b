@@ -1,4 +1,4 @@
-const { DateTime } = require("luxon");
+import { DateTime } from "luxon";
 
 const WEEKDAY_MAP = {
   monday: 1,
@@ -113,4 +113,5 @@ function resolveDueDate(rawDue, meetingDate = new Date(), timezone = "Asia/Kolka
   return null;
 }
 
-module.exports = { resolveDueDate };
+export { resolveDueDate };
+export default { resolveDueDate };

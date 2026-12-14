@@ -1,22 +1,24 @@
-const fs = require("fs");
-const path = require("path");
-const { env } = require("../config/env");
-const {
+import fs from "fs";
+import path from "path";
+import { env } from "../config/env.js";
+import {
   Meeting,
   Company,
   ProjectMember,
   Transcript,
   Insight,
-} = require("../models");
-const {
+} from "../models/index.js";
+import {
   MEETING_STATUSES,
   MEETING_STAGE_META,
   PROJECT_ROLES,
   NOTIFICATION_TYPES,
-} = require("../constants/enums");
-const audioService = require("./audioService");
-const sarvamService = require("./sarvamService");
-const notificationService = require("./notificationService");
+} from "../constants/enums.js";
+import audioService from "./audioService.js";
+import sarvamService from "./sarvamService.js";
+import sarvamBatchService from "./sarvamBatchService.js";
+import speakerService from "./speakerService.js";
+import notificationService from "./notificationService.js";
 
 const activeJobs = new Set();
 
@@ -56,17 +58,46 @@ async function runMeetingPipeline(meetingId) {
     await setMeetingStage(meeting._id, MEETING_STATUSES.TRANSCRIBING, { progress: 25 });
 
     const durationSec = meeting.durationSec || (await audioService.probeDurationSec(audioPath));
-    const chunks = await audioService.splitAudioIntoChunks(audioPath, workDir, 25);
 
-    if (chunks.length === 0) {
-      throw new Error("Audio file produced no decodable segments.");
+    // --- Speech to text -------------------------------------------------
+    // Preferred path: Sarvam Batch API. It accepts the whole recording and it
+    // is the only path that returns speaker diarization.
+    // Fallback: 25-second REST chunks (no diarization) so a provider hiccup
+    // never leaves the meeting stuck in "transcribing".
+    let sttResult = null;
+    let sttStrategy = "chunked";
+
+    if (env.sarvamSttStrategy === "batch") {
+      try {
+        await setMeetingStage(meeting._id, MEETING_STATUSES.TRANSCRIBING, { progress: 35 });
+        sttResult = await sarvamBatchService.transcribe(audioPath, {
+          languageHint: meeting.languageHint || "",
+          keyterms: meeting.keyterms || [],
+        });
+        sttStrategy = "batch";
+      } catch (batchError) {
+        console.warn(
+          "[pipeline] batch STT failed, falling back to chunked REST:",
+          batchError.message
+        );
+        sttResult = null;
+      }
     }
 
-    await setMeetingStage(meeting._id, MEETING_STATUSES.TRANSCRIBING, { progress: 45 });
+    if (!sttResult) {
+      const chunks = await audioService.splitAudioIntoChunks(audioPath, workDir, 25);
 
-    const sttResult = await sarvamService.transcribeChunks(chunks, {
-      languageHint: meeting.languageHint || "",
-    });
+      if (chunks.length === 0) {
+        throw new Error("Audio file produced no decodable segments.");
+      }
+
+      await setMeetingStage(meeting._id, MEETING_STATUSES.TRANSCRIBING, { progress: 45 });
+
+      sttResult = await sarvamService.transcribeChunks(chunks, {
+        languageHint: meeting.languageHint || "",
+      });
+      sttStrategy = "chunked";
+    }
 
     if (!sttResult.segments || sttResult.segments.length === 0) {
       throw new Error("No speech could be transcribed from the audio.");
@@ -88,12 +119,18 @@ async function runMeetingPipeline(meetingId) {
       { upsert: true, returnDocument: "after" }
     );
 
+    // Diarization labels -> Speaker rows a human can map to project members.
+    if (Array.isArray(sttResult.speakers) && sttResult.speakers.length) {
+      await speakerService.syncSpeakers({ meeting, speakers: sttResult.speakers });
+    }
+
     await setMeetingStage(meeting._id, MEETING_STATUSES.ANALYZING, {
       progress: 65,
       fields: {
         durationSec,
         languageDetected: sttResult.language,
         transcriptReady: true,
+        sttStrategy,
       },
     });
 
@@ -197,7 +234,11 @@ function enqueueMeetingPipeline(meetingId) {
   });
 }
 
-module.exports = {
+export {
+  runMeetingPipeline,
+  enqueueMeetingPipeline,
+};
+export default {
   runMeetingPipeline,
   enqueueMeetingPipeline,
 };

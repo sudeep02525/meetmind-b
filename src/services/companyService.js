@@ -1,12 +1,12 @@
-const { Company, User, Project, Meeting, Task } = require("../models");
-const {
+import { Company, User, Project, Meeting, Task } from "../models/index.js";
+import {
   USER_STATUSES,
   PROJECT_STATUSES,
   MEETING_STATUSES,
   TASK_STATUSES,
-} = require("../constants/enums");
-const { ApiError } = require("../utils/ApiError");
-const { sanitizeCompany } = require("./authService");
+} from "../constants/enums.js";
+import { ApiError } from "../utils/ApiError.js";
+import { sanitizeCompany } from "./authService.js";
 
 async function updateMyCompany({ companyId, updates }) {
   const company = await Company.findById(companyId);
@@ -102,7 +102,11 @@ async function getCompanyDashboard({ companyId }) {
   };
 }
 
-module.exports = {
+export {
+  updateMyCompany,
+  getCompanyDashboard,
+};
+export default {
   updateMyCompany,
   getCompanyDashboard,
 };

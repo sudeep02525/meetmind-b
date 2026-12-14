@@ -1,5 +1,5 @@
-const projectService = require("../services/projectService");
-const { sendSuccess, sendPaginated } = require("../utils/apiResponse");
+import projectService from "../services/projectService.js";
+import { sendSuccess, sendPaginated } from "../utils/apiResponse.js";
 
 async function listProjects(req, res) {
   const { items, meta } = await projectService.listProjects({
@@ -86,7 +86,26 @@ async function getProjectDashboard(req, res) {
   return sendSuccess(res, 200, "Project dashboard fetched.", data);
 }
 
-module.exports = {
+async function getProjectReport(req, res) {
+  const data = await projectService.getProjectReport({ project: req.project });
+  return sendSuccess(res, 200, "Project report fetched.", data);
+}
+
+export {
+  getProjectReport,
+  listProjects,
+  createProject,
+  getProject,
+  updateProject,
+  deleteProject,
+  getProjectMembers,
+  addProjectMember,
+  updateProjectMember,
+  removeProjectMember,
+  getProjectDashboard,
+};
+export default {
+  getProjectReport,
   listProjects,
   createProject,
   getProject,

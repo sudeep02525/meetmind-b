@@ -1,9 +1,9 @@
-const jwt = require("jsonwebtoken");
-const mongoose = require("mongoose");
-const { env } = require("../config/env");
-const { User, Company, Project, ProjectMember } = require("../models");
-const { USER_ROLES, USER_STATUSES } = require("../constants/enums");
-const { ApiError } = require("../utils/ApiError");
+import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
+import { env } from "../config/env.js";
+import { User, Company, Project, ProjectMember } from "../models/index.js";
+import { USER_ROLES, USER_STATUSES } from "../constants/enums.js";
+import { ApiError } from "../utils/ApiError.js";
 
 function extractAccessToken(req) {
   if (req.cookies && req.cookies.accessToken) {
@@ -116,7 +116,12 @@ function requireProjectRole(allowedProjectRoles = []) {
   };
 }
 
-module.exports = {
+export {
+  requireAuth,
+  requireRole,
+  requireProjectRole,
+};
+export default {
   requireAuth,
   requireRole,
   requireProjectRole,

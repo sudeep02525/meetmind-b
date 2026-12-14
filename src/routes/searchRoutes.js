@@ -1,7 +1,7 @@
-const express = require("express");
-const { requireAuth } = require("../middleware/auth");
-const searchService = require("../services/searchService");
-const { sendSuccess } = require("../utils/apiResponse");
+import express from "express";
+import { requireAuth } from "../middleware/auth.js";
+import searchService from "../services/searchService.js";
+import { sendSuccess } from "../utils/apiResponse.js";
 
 const router = express.Router();
 
@@ -14,4 +14,4 @@ router.get("/", requireAuth, async (req, res) => {
   return sendSuccess(res, 200, "Search results fetched.", data);
 });
 
-module.exports = router;
+export default router;

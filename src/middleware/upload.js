@@ -1,10 +1,10 @@
-const fs = require("fs");
-const path = require("path");
-const multer = require("multer");
-const { env } = require("../config/env");
-const { ALLOWED_AUDIO_EXTENSIONS, ALLOWED_AUDIO_MIMES } = require("../constants/enums");
-const { ApiError } = require("../utils/ApiError");
-const { generateOpaqueToken } = require("../utils/crypto");
+import fs from "fs";
+import path from "path";
+import multer from "multer";
+import { env } from "../config/env.js";
+import { ALLOWED_AUDIO_EXTENSIONS, ALLOWED_AUDIO_MIMES } from "../constants/enums.js";
+import { ApiError } from "../utils/ApiError.js";
+import { generateOpaqueToken } from "../utils/crypto.js";
 
 fs.mkdirSync(env.uploadDir, { recursive: true });
 
@@ -43,4 +43,5 @@ const audioUpload = multer({
   },
 });
 
-module.exports = { audioUpload };
+export { audioUpload };
+export default { audioUpload };

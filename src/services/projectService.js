@@ -1,13 +1,13 @@
-const mongoose = require("mongoose");
-const {
+import mongoose from "mongoose";
+import {
   Project,
   ProjectMember,
   User,
   Meeting,
   Insight,
   Task,
-} = require("../models");
-const {
+} from "../models/index.js";
+import {
   USER_ROLES,
   USER_STATUSES,
   PROJECT_ROLES,
@@ -15,10 +15,11 @@ const {
   MEETING_STATUSES,
   DECISION_STATUSES,
   TASK_STATUSES,
-} = require("../constants/enums");
-const { ApiError } = require("../utils/ApiError");
-const { buildPagination, buildMeta } = require("../utils/apiResponse");
-const { escapeRegex } = require("../utils/crypto");
+} from "../constants/enums.js";
+import { ApiError } from "../utils/ApiError.js";
+import { buildPagination, buildMeta } from "../utils/apiResponse.js";
+import { escapeRegex } from "../utils/crypto.js";
+import { projectReport } from "./reportService.js";
 
 async function listProjects({ user, query }) {
   const { page, limit, skip } = buildPagination(query);
@@ -463,7 +464,25 @@ async function getProjectDashboard({ projectId, companyId }) {
   };
 }
 
-module.exports = {
+async function getProjectReport({ project }) {
+  return projectReport({ project });
+}
+
+export {
+  getProjectReport,
+  listProjects,
+  createProject,
+  getProjectDetail,
+  updateProject,
+  archiveProject,
+  listProjectMembers,
+  addProjectMember,
+  updateProjectMemberRole,
+  removeProjectMember,
+  getProjectDashboard,
+};
+export default {
+  getProjectReport,
   listProjects,
   createProject,
   getProjectDetail,

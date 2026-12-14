@@ -1,14 +1,14 @@
-const fs = require("fs");
-const path = require("path");
-const { z } = require("zod");
-const { env } = require("../config/env");
-const { resolveDueDate } = require("../utils/dateResolver");
-const { ApiError } = require("../utils/ApiError");
-const {
+import fs from "fs";
+import path from "path";
+import { z } from "zod";
+import { env } from "../config/env.js";
+import { resolveDueDate } from "../utils/dateResolver.js";
+import { ApiError } from "../utils/ApiError.js";
+import {
   DECISION_STATUSES,
   ACTION_ITEM_STATUSES,
   TASK_PRIORITIES,
-} = require("../constants/enums");
+} from "../constants/enums.js";
 
 const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
 const SARVAM_CHAT_URL = "https://api.sarvam.ai/v1/chat/completions";
@@ -510,7 +510,13 @@ async function extractInsights({ transcript, meeting, company, projectMembers })
   };
 }
 
-module.exports = {
+export {
+  transcribeChunks,
+  extractInsights,
+  resolveEvidenceFromIds,
+  buildSegmentMap,
+};
+export default {
   transcribeChunks,
   extractInsights,
   resolveEvidenceFromIds,

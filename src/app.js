@@ -1,19 +1,19 @@
-const express = require("express");
-const cors = require("cors");
-const helmet = require("helmet");
-const morgan = require("morgan");
-const cookieParser = require("cookie-parser");
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import morgan from "morgan";
+import cookieParser from "cookie-parser";
 
-const { env } = require("./config/env");
-const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
-const authRoutes = require("./routes/authRoutes");
-const userRoutes = require("./routes/userRoutes");
-const companyRoutes = require("./routes/companyRoutes");
-const projectRoutes = require("./routes/projectRoutes");
-const meetingRoutes = require("./routes/meetingRoutes");
-const taskRoutes = require("./routes/taskRoutes");
-const notificationRoutes = require("./routes/notificationRoutes");
-const searchRoutes = require("./routes/searchRoutes");
+import { env } from "./config/env.js";
+import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
+import authRoutes from "./routes/authRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
+import companyRoutes from "./routes/companyRoutes.js";
+import projectRoutes from "./routes/projectRoutes.js";
+import meetingRoutes from "./routes/meetingRoutes.js";
+import taskRoutes from "./routes/taskRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
+import searchRoutes from "./routes/searchRoutes.js";
 
 const app = express();
 
@@ -83,4 +83,5 @@ app.use("/api/v1/search", searchRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-module.exports = { app };
+export { app };
+export default { app };

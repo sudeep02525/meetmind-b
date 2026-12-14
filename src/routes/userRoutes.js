@@ -1,15 +1,15 @@
-const express = require("express");
-const userController = require("../controllers/userController");
-const { requireAuth, requireRole } = require("../middleware/auth");
-const { validate } = require("../middleware/validate");
-const { authLimiter } = require("../middleware/rateLimiters");
-const { USER_ROLES } = require("../constants/enums");
-const {
+import express from "express";
+import userController from "../controllers/userController.js";
+import { requireAuth, requireRole } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import { authLimiter } from "../middleware/rateLimiters.js";
+import { USER_ROLES } from "../constants/enums.js";
+import {
   inviteUserSchema,
   acceptInviteSchema,
   updateUserSchema,
   updateMeSchema,
-} = require("../validators/user.validators");
+} from "../validators/user.validators.js";
 
 const router = express.Router();
 
@@ -48,4 +48,4 @@ router.delete(
   userController.deactivateUser
 );
 
-module.exports = router;
+export default router;

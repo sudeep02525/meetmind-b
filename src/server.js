@@ -1,6 +1,6 @@
-const { env } = require("./config/env");
-const { connectDB, disconnectDB } = require("./db/connect");
-const { app } = require("./app");
+import { env } from "./config/env.js";
+import { connectDB, disconnectDB } from "./db/connect.js";
+import { app } from "./app.js";
 
 async function start() {
   await connectDB(env.mongodbUri);
