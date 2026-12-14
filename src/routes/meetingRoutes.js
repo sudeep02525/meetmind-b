@@ -24,9 +24,6 @@ router.get("/:meetingId/mom.pdf", requireAuth, meetingController.getMomPdf);
 router.get("/:meetingId/speakers", requireAuth, meetingController.listSpeakers);
 router.patch("/:meetingId/speakers/:speakerId", requireAuth, meetingController.mapSpeaker);
 
-// evidence: one transcript moment, with the claims that cite it
-router.get("/:meetingId/evidence/:evidenceId", requireAuth, meetingController.getEvidence);
-
 // upload-url flow (token authorises the upload, no cookie needed)
 router.post("/:meetingId/upload-url", requireAuth, meetingController.createUploadTarget);
 router.post(

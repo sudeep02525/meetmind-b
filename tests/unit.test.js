@@ -6,7 +6,7 @@ import {
   normalizeEvidenceId,
   validateSegmentIds,
   segmentsById,
-} from "../src/services/evidenceService.js";
+} from "../src/utils/evidence.js";
 import { extractEntries, toSegments } from "../src/services/sarvamBatchService.js";
 import { labelToName } from "../src/services/speakerService.js";
 import { MEETING_STATUS_ALIASES, MEETING_STATUSES } from "../src/constants/enums.js";

@@ -1,7 +1,6 @@
 import fs from "fs";
 import meetingService from "../services/meetingService.js";
 import speakerService from "../services/speakerService.js";
-import evidenceService from "../services/evidenceService.js";
 import uploadService from "../services/uploadService.js";
 import audioService from "../services/audioService.js";
 import { Meeting } from "../models/Meeting.js";
@@ -190,18 +189,6 @@ async function mapSpeaker(req, res) {
   return sendSuccess(res, 200, "Speaker updated.", data);
 }
 
-async function getEvidence(req, res) {
-  const { meeting } = await meetingService.resolveAuthorizedMeeting({
-    meetingId: req.params.meetingId,
-    user: req.user,
-  });
-  const data = await evidenceService.getEvidence({
-    meeting,
-    evidenceId: req.params.evidenceId,
-  });
-  return sendSuccess(res, 200, "Evidence fetched.", data);
-}
-
 async function createUploadTarget(req, res) {
   const { meeting } = await meetingService.resolveAuthorizedMeeting({
     meetingId: req.params.meetingId,
@@ -299,7 +286,6 @@ export {
   deleteMeeting,
   listSpeakers,
   mapSpeaker,
-  getEvidence,
   createUploadTarget,
   attachAudio,
   deleteRecording,
@@ -320,7 +306,6 @@ export default {
   deleteMeeting,
   listSpeakers,
   mapSpeaker,
-  getEvidence,
   createUploadTarget,
   attachAudio,
   deleteRecording,
