@@ -2,65 +2,59 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 const { promisify } = require("util");
+const ffmpegStatic = require("ffmpeg-static");
 
 const execFileAsync = promisify(execFile);
+const FFMPEG_BIN =
+  ffmpegStatic && fs.existsSync(ffmpegStatic) ? ffmpegStatic : "ffmpeg";
 
-async function probeDurationSec(filePath) {
-  try {
-    const { stdout } = await execFileAsync(
-      "ffprobe",
-      [
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration",
-        "-of",
-        "default=noprint_wrappers=1:nokey=1",
-        filePath,
-      ],
-      { timeout: 30000 }
-    );
-    const val = Number.parseFloat(String(stdout).trim());
-    if (!Number.isFinite(val) || val < 0) return 0;
-    return Math.round(val);
-  } catch {
-    return 0;
-  }
+function parseFfmpegDurationMs(stderr = "") {
+  const match = String(stderr).match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/i);
+  if (!match) return 0;
+  const hours = Number.parseInt(match[1], 10);
+  const mins = Number.parseInt(match[2], 10);
+  const secs = Number.parseFloat(match[3]);
+  if (!Number.isFinite(hours) || !Number.isFinite(mins) || !Number.isFinite(secs)) return 0;
+  return Math.round((hours * 3600 + mins * 60 + secs) * 1000);
 }
 
 async function probeDurationMs(filePath) {
-  try {
-    const { stdout } = await execFileAsync(
-      "ffprobe",
-      [
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration",
-        "-of",
-        "default=noprint_wrappers=1:nokey=1",
-        filePath,
-      ],
-      { timeout: 30000 }
-    );
-    const val = Number.parseFloat(String(stdout).trim());
-    if (!Number.isFinite(val) || val < 0) return 0;
-    return Math.round(val * 1000);
-  } catch {
-    return 0;
+  const base = path.basename(String(filePath)).toLowerCase();
+  if (base.startsWith("chunk_") && base.endsWith(".wav")) {
+    try {
+      const stat = await fs.promises.stat(filePath);
+      if (stat.size > 44) {
+        // Split chunks are 16kHz, 16-bit, mono PCM WAV (32000 bytes/sec)
+        return Math.round(((stat.size - 44) / 32000) * 1000);
+      }
+    } catch {
+      // Fall through to ffmpeg probe
+    }
   }
+
+  try {
+    await execFileAsync(FFMPEG_BIN, ["-i", filePath], { timeout: 30000 });
+    return 0;
+  } catch (err) {
+    return parseFfmpegDurationMs(err?.stderr || err?.message || "");
+  }
+}
+
+async function probeDurationSec(filePath) {
+  const ms = await probeDurationMs(filePath);
+  return ms > 0 ? Math.round(ms / 1000) : 0;
 }
 
 /**
  * Converts input audio to 16kHz mono WAV and splits into <= 25s chunks.
- * Returns [{ path, offsetMs, durationMs }] and cleanup helper.
+ * Returns [{ path, offsetMs, durationMs }].
  */
 async function splitAudioIntoChunks(inputPath, workDir, chunkSec = 25) {
   await fs.promises.mkdir(workDir, { recursive: true });
   const pattern = path.join(workDir, "chunk_%03d.wav");
 
   await execFileAsync(
-    "ffmpeg",
+    FFMPEG_BIN,
     [
       "-y",
       "-i",

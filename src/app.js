@@ -45,7 +45,15 @@ app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Health check
+// Root & health checks
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "MeetMind API v1 is running.",
+    data: { status: "ok", health: "/api/v1/health" },
+  });
+});
+
 app.get("/health", (_req, res) => {
   res.status(200).json({
     success: true,

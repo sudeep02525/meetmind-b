@@ -6,10 +6,15 @@ const IS_PROD = NODE_ENV === "production";
 
 const FRONTEND_URL = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, "");
 const rawCors = process.env.CORS_ORIGINS || FRONTEND_URL;
-const CORS_ORIGINS = rawCors
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+const CORS_ORIGINS = Array.from(
+  new Set([
+    FRONTEND_URL,
+    ...rawCors
+      .split(",")
+      .map((s) => s.trim().replace(/\/+$/, ""))
+      .filter(Boolean),
+  ])
+);
 
 const env = {
   nodeEnv: NODE_ENV,
@@ -32,8 +37,8 @@ const env = {
   cookieSecure:
     process.env.COOKIE_SECURE !== undefined
       ? process.env.COOKIE_SECURE === "true"
-      : false,
-  cookieSameSite: process.env.COOKIE_SAME_SITE || "lax",
+      : IS_PROD,
+  cookieSameSite: process.env.COOKIE_SAME_SITE || (IS_PROD ? "none" : "lax"),
 };
 
 if (IS_PROD && (!process.env.JWT_ACCESS_SECRET || !process.env.JWT_REFRESH_SECRET)) {
