@@ -4,6 +4,7 @@ import speakerService from "../services/speakerService.js";
 import uploadService from "../services/uploadService.js";
 import audioService from "../services/audioService.js";
 import { Meeting } from "../models/Meeting.js";
+import { User } from "../models/User.js";
 import { ProjectMember } from "../models/ProjectMember.js";
 import { Transcript } from "../models/Transcript.js";
 import { Insight } from "../models/Insight.js";
@@ -80,13 +81,39 @@ async function getMomPdf(req, res) {
     meetingId: req.params.meetingId,
     user: req.user,
   });
+
+  // The official record is the approved one. A draft can still be previewed
+  // with ?draft=true, and it is stamped "Draft — not yet approved".
+  const allowDraft = String(req.query.draft || "") === "true";
+  if (meeting.status !== "approved" && !allowDraft) {
+    throw ApiError.invalidState(
+      "These minutes are not approved yet. Approve them first, or pass ?draft=true for a preview."
+    );
+  }
+
   const mom = await meetingService.getMeetingMom({ meeting, project });
+
+  let approvedByName = "";
+  if (meeting.approvedBy) {
+    const approver = await User.findById(meeting.approvedBy).select("name").lean();
+    approvedByName = approver?.name || "";
+  }
+
   return pdfService.streamMomPdf(res, {
     company: req.company,
     project,
     meeting,
     insights: mom.insights,
     attendees: mom.attendees,
+    approval: {
+      isApproved: meeting.status === "approved",
+      name: approvedByName,
+      at: meeting.approvedAt || null,
+    },
+    consent: {
+      confirmed: Boolean(meeting.consentAccepted),
+      at: meeting.consentAcceptedAt || meeting.createdAt || null,
+    },
   });
 }
 

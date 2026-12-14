@@ -13,7 +13,7 @@ function formatDueDate(dateVal, timezone = "Asia/Kolkata") {
   return dt.isValid ? dt.toFormat("dd LLL yyyy") : "No due date";
 }
 
-function streamMomPdf(res, { company, project, meeting, insights, attendees }) {
+function streamMomPdf(res, { company, project, meeting, insights, attendees, approval = {}, consent = {} }) {
   const timezone = company?.timezone || "Asia/Kolkata";
   const doc = new PDFDocument({ margin: 50, size: "A4" });
 
@@ -34,6 +34,31 @@ function streamMomPdf(res, { company, project, meeting, insights, attendees }) {
     .text(
       `Date: ${formatDate(meeting.meetingDate, timezone)}   |   Status: ${String(meeting.status || "").toUpperCase()}`
     );
+
+  // Approval identity + consent: the two lines that make this an official record
+  const isApproved = Boolean(approval.isApproved);
+  doc.moveDown(0.3);
+  doc
+    .fontSize(9.5)
+    .fillColor(isApproved ? "#059669" : "#B45309")
+    .text(
+      isApproved
+        ? `Approved by ${approval.name || "a project manager"}${
+            approval.at ? ` on ${formatDate(approval.at, timezone)}` : ""
+          }`
+        : "Draft — not yet approved by a project manager"
+    );
+
+  if (consent.confirmed) {
+    doc
+      .fontSize(9)
+      .fillColor("#64748B")
+      .text(
+        `Recording consent confirmed${
+          consent.at ? ` on ${formatDate(consent.at, timezone)}` : ""
+        } before the meeting was recorded.`
+      );
+  }
 
   if (meeting.agenda) {
     doc.moveDown(0.3);
