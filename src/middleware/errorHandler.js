@@ -51,6 +51,20 @@ function errorHandler(err, _req, res, _next) {
     const field = dupFields[dupFields.length - 1] || "resource";
     message = `${field} already exists.`;
     details = [{ field, message }];
+  } else if (
+    err.type === "entity.parse.failed" ||
+    (err instanceof SyntaxError && "body" in err)
+  ) {
+    // express.json() rejected the payload — that is a client error, not a 500
+    status = 400;
+    code = "VALIDATION_ERROR";
+    message = "Request body is not valid JSON.";
+    details = null;
+  } else if (err.type === "entity.too.large") {
+    status = 413;
+    code = "VALIDATION_ERROR";
+    message = "Request body is too large.";
+    details = null;
   } else if (!(err instanceof ApiError)) {
     if (!env.isProd) {
       console.error("[UnhandledError]", err.name, err.message);
