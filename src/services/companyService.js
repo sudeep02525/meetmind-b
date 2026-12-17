@@ -102,6 +102,65 @@ async function getCompanyDashboard({ companyId }) {
   };
 }
 
+
+const MOM_TEMPLATE_DEFAULTS = {
+  headerText: "",
+  footerText: "",
+  showEvidence: true,
+  showConsent: true,
+};
+
+function normalizeMomTemplate(company) {
+  const saved = company?.momTemplate || {};
+  return {
+    headerText: saved.headerText || MOM_TEMPLATE_DEFAULTS.headerText,
+    footerText: saved.footerText || MOM_TEMPLATE_DEFAULTS.footerText,
+    showEvidence:
+      saved.showEvidence === undefined ? true : Boolean(saved.showEvidence),
+    showConsent:
+      saved.showConsent === undefined ? true : Boolean(saved.showConsent),
+    updatedAt: saved.updatedAt || null,
+  };
+}
+
+async function getMomTemplate({ companyId }) {
+  const company = await Company.findById(companyId).lean();
+  if (!company) throw ApiError.notFound("Company not found.");
+  return { template: normalizeMomTemplate(company) };
+}
+
+async function updateMomTemplate({ companyId, payload, user }) {
+  const company = await Company.findById(companyId);
+  if (!company) throw ApiError.notFound("Company not found.");
+
+  const current = company.momTemplate || {};
+  company.momTemplate = {
+    headerText:
+      payload.headerText === undefined
+        ? current.headerText || ""
+        : String(payload.headerText).trim(),
+    footerText:
+      payload.footerText === undefined
+        ? current.footerText || ""
+        : String(payload.footerText).trim(),
+    showEvidence:
+      payload.showEvidence === undefined
+        ? current.showEvidence !== false
+        : Boolean(payload.showEvidence),
+    showConsent:
+      payload.showConsent === undefined
+        ? current.showConsent !== false
+        : Boolean(payload.showConsent),
+    updatedBy: user?._id || null,
+    updatedAt: new Date(),
+  };
+  await company.save();
+
+  return { template: normalizeMomTemplate(company) };
+}
+
+export { getMomTemplate, updateMomTemplate, normalizeMomTemplate };
+
 export {
   updateMyCompany,
   getCompanyDashboard,

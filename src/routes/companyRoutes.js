@@ -22,4 +22,16 @@ router.get(
   companyController.getCompanyDashboard
 );
 
+router.get(
+  "/me/mom-template",
+  requireAuth,
+  companyController.getMomTemplate
+);
+router.patch(
+  "/me/mom-template",
+  requireAuth,
+  requireRole(USER_ROLES.COMPANY_ADMIN),
+  companyController.updateMomTemplate
+);
+
 export default router;

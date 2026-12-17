@@ -26,6 +26,15 @@ const companySchema = new mongoose.Schema(
       default: "Asia/Kolkata",
       trim: true,
     },
+    // Admin-editable MOM structure (the "CMS" for minutes of meeting)
+    momTemplate: {
+      headerText: { type: String, default: "", trim: true, maxlength: 300 },
+      footerText: { type: String, default: "", trim: true, maxlength: 300 },
+      showEvidence: { type: Boolean, default: true },
+      showConsent: { type: Boolean, default: true },
+      updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      updatedAt: { type: Date, default: null },
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

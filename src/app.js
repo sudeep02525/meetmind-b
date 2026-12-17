@@ -14,6 +14,7 @@ import meetingRoutes from "./routes/meetingRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import searchRoutes from "./routes/searchRoutes.js";
+import momRoutes from "./routes/momRoutes.js";
 
 const app = express();
 

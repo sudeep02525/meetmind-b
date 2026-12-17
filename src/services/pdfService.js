@@ -13,7 +13,7 @@ function formatDueDate(dateVal, timezone = "Asia/Kolkata") {
   return dt.isValid ? dt.toFormat("dd LLL yyyy") : "No due date";
 }
 
-function streamMomPdf(res, { company, project, meeting, insights, attendees, approval = {}, consent = {} }) {
+function streamMomPdf(res, { company, project, meeting, insights, attendees, approval = {}, consent = {}, template = {} }) {
   const timezone = company?.timezone || "Asia/Kolkata";
   const doc = new PDFDocument({ margin: 50, size: "A4" });
 
@@ -25,6 +25,10 @@ function streamMomPdf(res, { company, project, meeting, insights, attendees, app
 
   // Header
   doc.fontSize(10).fillColor("#4F46E5").text(`${company?.name || "MeetMind"} • ${project?.name || ""} (${project?.key || ""})`);
+  if (template.headerText) {
+    doc.moveDown(0.2);
+    doc.fontSize(9).fillColor("#64748B").text(template.headerText);
+  }
   doc.moveDown(0.3);
   doc.fontSize(20).fillColor("#0F172A").text(meeting.title || "Minutes of Meeting");
   doc.moveDown(0.3);
@@ -49,7 +53,7 @@ function streamMomPdf(res, { company, project, meeting, insights, attendees, app
         : "Draft — not yet approved by a project manager"
     );
 
-  if (consent.confirmed) {
+  if (consent.confirmed && template.showConsent !== false) {
     doc
       .fontSize(9)
       .fillColor("#64748B")
@@ -103,7 +107,7 @@ function streamMomPdf(res, { company, project, meeting, insights, attendees, app
     for (const d of decisions) {
       const tag = d.status === "confirmed" ? "[Confirmed]" : "[Draft]";
       doc.fontSize(10.5).fillColor("#1E293B").text(`• ${tag} ${d.text}`);
-      if (d.evidence?.length) {
+      if (d.evidence?.length && template.showEvidence !== false) {
         doc
           .fontSize(9)
           .fillColor("#0D9488")
@@ -128,7 +132,7 @@ function streamMomPdf(res, { company, project, meeting, insights, attendees, app
         .fontSize(10.5)
         .fillColor("#1E293B")
         .text(`• ${a.title}  —  Owner: ${owner} | Due: ${due} | Priority: ${a.priority || "medium"}`);
-      if (a.evidence?.length) {
+      if (a.evidence?.length && template.showEvidence !== false) {
         doc
           .fontSize(9)
           .fillColor("#0D9488")
@@ -146,6 +150,11 @@ function streamMomPdf(res, { company, project, meeting, insights, attendees, app
     for (const q of insights.openQuestions) {
       doc.fontSize(10.5).fillColor("#1E293B").text(`• ${q.text}`);
     }
+  }
+
+  if (template.footerText) {
+    doc.moveDown(1);
+    doc.fontSize(8.5).fillColor("#94A3B8").text(template.footerText);
   }
 
   doc.end();
