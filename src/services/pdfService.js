@@ -1,5 +1,31 @@
+import fs from "fs";
 import PDFDocument from "pdfkit";
 import { DateTime } from "luxon";
+
+const WINDOWS_NIRMALA = "C:\\Windows\\Fonts\\Nirmala.ttc";
+const LINUX_NOTO_DEVA_REG = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf";
+const LINUX_NOTO_DEVA_BOLD = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf";
+
+function registerUnicodeFonts(doc) {
+  try {
+    if (fs.existsSync(WINDOWS_NIRMALA)) {
+      doc.registerFont("Body", WINDOWS_NIRMALA, "NirmalaUI");
+      doc.registerFont("BodyBold", WINDOWS_NIRMALA, "NirmalaUI-Bold");
+      return { regular: "Body", bold: "BodyBold" };
+    }
+    if (fs.existsSync(LINUX_NOTO_DEVA_REG)) {
+      doc.registerFont("Body", LINUX_NOTO_DEVA_REG);
+      doc.registerFont(
+        "BodyBold",
+        fs.existsSync(LINUX_NOTO_DEVA_BOLD) ? LINUX_NOTO_DEVA_BOLD : LINUX_NOTO_DEVA_REG
+      );
+      return { regular: "Body", bold: "BodyBold" };
+    }
+  } catch {
+    // Fall back to built-in Helvetica if system font registration fails
+  }
+  return { regular: "Helvetica", bold: "Helvetica-Bold" };
+}
 
 function formatDate(dateVal, timezone = "Asia/Kolkata") {
   if (!dateVal) return "—";
@@ -13,9 +39,25 @@ function formatDueDate(dateVal, timezone = "Asia/Kolkata") {
   return dt.isValid ? dt.toFormat("dd LLL yyyy") : "No due date";
 }
 
-function streamMomPdf(res, { company, project, meeting, insights, attendees, approval = {}, consent = {}, template = {} }) {
+function drawSectionHeading(doc, fonts, title) {
+  if (doc.y > 720) doc.addPage();
+  const y = doc.y;
+  doc.rect(50, y + 2, 3, 14).fill("#0EA5E9");
+  doc.font(fonts.bold).fontSize(12.5).fillColor("#0F243D").text(title, 60, y);
+  doc.moveDown(0.35);
+}
+
+function streamMomPdf(
+  res,
+  { company, project, meeting, insights, attendees, approval = {}, consent = {}, template = {} }
+) {
   const timezone = company?.timezone || "Asia/Kolkata";
-  const doc = new PDFDocument({ margin: 50, size: "A4" });
+  const doc = new PDFDocument({
+    size: "A4",
+    bufferPages: true,
+    margins: { top: 48, bottom: 62, left: 50, right: 50 },
+  });
+  const fonts = registerUnicodeFonts(doc);
 
   const safeTitle = (meeting.title || "minutes").replace(/[^a-z0-9-_]+/gi, "-").toLowerCase();
   res.setHeader("Content-Type", "application/pdf");
@@ -23,138 +65,221 @@ function streamMomPdf(res, { company, project, meeting, insights, attendees, app
 
   doc.pipe(res);
 
-  // Header
-  doc.fontSize(10).fillColor("#4F46E5").text(`${company?.name || "MeetMind"} • ${project?.name || ""} (${project?.key || ""})`);
-  if (template.headerText) {
-    doc.moveDown(0.2);
-    doc.fontSize(9).fillColor("#64748B").text(template.headerText);
-  }
-  doc.moveDown(0.3);
-  doc.fontSize(20).fillColor("#0F172A").text(meeting.title || "Minutes of Meeting");
-  doc.moveDown(0.3);
-  doc
-    .fontSize(10)
-    .fillColor("#475569")
-    .text(
-      `Date: ${formatDate(meeting.meetingDate, timezone)}   |   Status: ${String(meeting.status || "").toUpperCase()}`
-    );
-
-  // Approval identity + consent: the two lines that make this an official record
+  const pageWidth = doc.page.width;
+  const contentWidth = pageWidth - 100;
   const isApproved = Boolean(approval.isApproved);
-  doc.moveDown(0.3);
-  doc
-    .fontSize(9.5)
-    .fillColor(isApproved ? "#059669" : "#B45309")
-    .text(
-      isApproved
-        ? `Approved by ${approval.name || "a project manager"}${
-            approval.at ? ` on ${formatDate(approval.at, timezone)}` : ""
-          }`
-        : "Draft — not yet approved by a project manager"
-    );
+
+  // Top brand accent strip
+  doc.rect(0, 0, pageWidth, 6).fill("#0F243D");
+  doc.rect(0, 6, pageWidth, 2).fill("#0EA5E9");
+
+  // Designed Header Bar
+  const headerTop = 24;
+  const orgLabel = [
+    company?.name || "MeetMind",
+    project?.name ? `${project.name}${project?.key ? ` (${project.key})` : ""}` : "",
+  ]
+    .filter(Boolean)
+    .join("  •  ");
+
+  doc.font(fonts.bold).fontSize(9.5).fillColor("#0F243D").text(orgLabel, 50, headerTop, {
+    width: contentWidth - 110,
+  });
+
+  if (template.headerText) {
+    doc.font(fonts.regular).fontSize(8.5).fillColor("#64748B").text(template.headerText, 50, doc.y + 1, {
+      width: contentWidth - 110,
+    });
+  }
+
+  // Right status badge in header
+  const statusText = isApproved ? "APPROVED" : "DRAFT";
+  const badgeBg = isApproved ? "#ECFDF5" : "#FFFBEB";
+  const badgeFg = isApproved ? "#047857" : "#B45309";
+  doc.roundedRect(pageWidth - 134, headerTop - 2, 84, 20, 10).fill(badgeBg);
+  doc.font(fonts.bold).fontSize(8).fillColor(badgeFg).text(statusText, pageWidth - 134, headerTop + 4, {
+    width: 84,
+    align: "center",
+  });
+
+  doc.y = Math.max(doc.y, headerTop + 26);
+  doc.moveTo(50, doc.y).lineTo(pageWidth - 50, doc.y).strokeColor("#E2E8F0").lineWidth(1).stroke();
+  doc.moveDown(0.7);
+
+  // Meeting Title
+  doc.font(fonts.bold).fontSize(18).fillColor("#0F172A").text(meeting.title || "Minutes of Meeting", 50);
+  doc.moveDown(0.45);
+
+  // Metadata Summary Box
+  const metaLines = [
+    {
+      text: `Date: ${formatDate(meeting.meetingDate, timezone)}   |   Status: ${String(meeting.status || "").toUpperCase()}`,
+      color: "#334155",
+      bold: false,
+    },
+    {
+      text: isApproved
+        ? `Approved by ${approval.name || "a project manager"}${approval.at ? ` on ${formatDate(approval.at, timezone)}` : ""}`
+        : "Draft — not yet approved by a project manager",
+      color: isApproved ? "#059669" : "#B45309",
+      bold: true,
+    },
+  ];
 
   if (consent.confirmed && template.showConsent !== false) {
-    doc
-      .fontSize(9)
-      .fillColor("#64748B")
-      .text(
-        `Recording consent confirmed${
-          consent.at ? ` on ${formatDate(consent.at, timezone)}` : ""
-        } before the meeting was recorded.`
-      );
+    metaLines.push({
+      text: `Recording consent confirmed${consent.at ? ` on ${formatDate(consent.at, timezone)}` : ""} before the meeting was recorded.`,
+      color: "#64748B",
+      bold: false,
+    });
   }
-
   if (meeting.agenda) {
-    doc.moveDown(0.3);
-    doc.fontSize(10).fillColor("#334155").text(`Agenda: ${meeting.agenda}`);
+    metaLines.push({ text: `Agenda: ${meeting.agenda}`, color: "#334155", bold: false });
   }
-
   if (attendees && attendees.length > 0) {
-    doc.moveDown(0.3);
-    doc
-      .fontSize(10)
-      .fillColor("#334155")
-      .text(`Project Team: ${attendees.map((a) => a.name).join(", ")}`);
+    metaLines.push({
+      text: `Project Team: ${attendees.map((a) => a.name).join(", ")}`,
+      color: "#334155",
+      bold: false,
+    });
   }
 
-  doc.moveDown(0.8);
-  doc.moveTo(50, doc.y).lineTo(545, doc.y).strokeColor("#E2E8F0").stroke();
-  doc.moveDown(0.8);
+  const boxStartY = doc.y;
+  let measuredHeight = 14;
+  for (const line of metaLines) {
+    doc.font(line.bold ? fonts.bold : fonts.regular).fontSize(9.5);
+    measuredHeight += doc.heightOfString(line.text, { width: contentWidth - 24 }) + 3;
+  }
+  measuredHeight += 6;
+
+  doc.roundedRect(50, boxStartY, contentWidth, measuredHeight, 8).fillAndStroke("#F8FAFC", "#E2E8F0");
+  let lineY = boxStartY + 10;
+  for (const line of metaLines) {
+    doc.font(line.bold ? fonts.bold : fonts.regular).fontSize(9.5).fillColor(line.color).text(line.text, 62, lineY, {
+      width: contentWidth - 24,
+    });
+    lineY = doc.y + 3;
+  }
+
+  doc.y = boxStartY + measuredHeight + 16;
 
   // Summary
-  doc.fontSize(13).fillColor("#0F172A").text("Summary");
-  doc.moveDown(0.3);
-  doc.fontSize(10.5).fillColor("#1E293B").text(insights?.summary || "No summary available.");
-  doc.moveDown(0.8);
+  drawSectionHeading(doc, fonts, "Summary");
+  doc.font(fonts.regular).fontSize(10).fillColor("#1E293B").text(insights?.summary || "No summary available.", 50, doc.y, {
+    width: contentWidth,
+    lineGap: 2,
+  });
+  doc.moveDown(0.9);
 
   // Highlights
   if (insights?.highlights?.length) {
-    doc.fontSize(13).fillColor("#0F172A").text("Key Highlights");
-    doc.moveDown(0.3);
+    drawSectionHeading(doc, fonts, "Key Highlights");
     for (const h of insights.highlights) {
-      doc.fontSize(10.5).fillColor("#1E293B").text(`• ${h.text}`);
+      doc.font(fonts.regular).fontSize(10).fillColor("#1E293B").text(`• ${h.text}`, 54, doc.y, {
+        width: contentWidth - 4,
+        lineGap: 2,
+      });
+      doc.moveDown(0.15);
     }
-    doc.moveDown(0.8);
+    doc.moveDown(0.75);
   }
 
   // Decisions
   const decisions = (insights?.decisions || []).filter((d) => d.status !== "rejected");
-  doc.fontSize(13).fillColor("#0F172A").text("Decisions");
-  doc.moveDown(0.3);
+  drawSectionHeading(doc, fonts, "Decisions");
   if (decisions.length === 0) {
-    doc.fontSize(10).fillColor("#64748B").text("No confirmed decisions.");
+    doc.font(fonts.regular).fontSize(10).fillColor("#64748B").text("No confirmed decisions.", 54);
   } else {
     for (const d of decisions) {
       const tag = d.status === "confirmed" ? "[Confirmed]" : "[Draft]";
-      doc.fontSize(10.5).fillColor("#1E293B").text(`• ${tag} ${d.text}`);
+      doc.font(fonts.regular).fontSize(10).fillColor("#1E293B").text(`• ${tag} ${d.text}`, 54, doc.y, {
+        width: contentWidth - 4,
+        lineGap: 2,
+      });
       if (d.evidence?.length && template.showEvidence !== false) {
         doc
-          .fontSize(9)
+          .font(fonts.regular)
+          .fontSize(8.8)
           .fillColor("#0D9488")
-          .text(`  Evidence (${d.evidence[0].segId}): "${d.evidence[0].quote}"`);
+          .text(`Evidence (${d.evidence[0].segId}): "${d.evidence[0].quote}"`, 64, doc.y + 1, {
+            width: contentWidth - 14,
+          });
       }
-      doc.moveDown(0.2);
+      doc.moveDown(0.35);
     }
   }
   doc.moveDown(0.6);
 
   // Action Items
   const actionItems = (insights?.actionItems || []).filter((a) => a.status !== "rejected");
-  doc.fontSize(13).fillColor("#0F172A").text("Action Items");
-  doc.moveDown(0.3);
+  drawSectionHeading(doc, fonts, "Action Items");
   if (actionItems.length === 0) {
-    doc.fontSize(10).fillColor("#64748B").text("No action items.");
+    doc.font(fonts.regular).fontSize(10).fillColor("#64748B").text("No action items.", 54);
   } else {
     for (const a of actionItems) {
       const owner = a.owner?.name || a.ownerNameRaw || "Unassigned";
       const due = formatDueDate(a.dueDate, timezone);
       doc
-        .fontSize(10.5)
+        .font(fonts.regular)
+        .fontSize(10)
         .fillColor("#1E293B")
-        .text(`• ${a.title}  —  Owner: ${owner} | Due: ${due} | Priority: ${a.priority || "medium"}`);
+        .text(`• ${a.title}  —  Owner: ${owner} | Due: ${due} | Priority: ${a.priority || "medium"}`, 54, doc.y, {
+          width: contentWidth - 4,
+          lineGap: 2,
+        });
       if (a.evidence?.length && template.showEvidence !== false) {
         doc
-          .fontSize(9)
+          .font(fonts.regular)
+          .fontSize(8.8)
           .fillColor("#0D9488")
-          .text(`  Evidence (${a.evidence[0].segId}): "${a.evidence[0].quote}"`);
+          .text(`Evidence (${a.evidence[0].segId}): "${a.evidence[0].quote}"`, 64, doc.y + 1, {
+            width: contentWidth - 14,
+          });
       }
-      doc.moveDown(0.2);
+      doc.moveDown(0.35);
     }
   }
   doc.moveDown(0.6);
 
   // Open Questions
   if (insights?.openQuestions?.length) {
-    doc.fontSize(13).fillColor("#0F172A").text("Open Questions");
-    doc.moveDown(0.3);
+    drawSectionHeading(doc, fonts, "Open Questions");
     for (const q of insights.openQuestions) {
-      doc.fontSize(10.5).fillColor("#1E293B").text(`• ${q.text}`);
+      doc.font(fonts.regular).fontSize(10).fillColor("#1E293B").text(`• ${q.text}`, 54, doc.y, {
+        width: contentWidth - 4,
+        lineGap: 2,
+      });
+      doc.moveDown(0.15);
     }
   }
 
-  if (template.footerText) {
-    doc.moveDown(1);
-    doc.fontSize(8.5).fillColor("#94A3B8").text(template.footerText);
+  // Designed Footer on every page
+  const range = doc.bufferedPageRange();
+  const footerLeft =
+    template.footerText || `${company?.name || "MeetMind"}  ·  Evidence-linked Minutes of Meeting`;
+
+  for (let i = 0; i < range.count; i++) {
+    doc.switchToPage(range.start + i);
+    const footerY = doc.page.height - 46;
+    doc
+      .moveTo(50, footerY - 8)
+      .lineTo(pageWidth - 50, footerY - 8)
+      .strokeColor("#E2E8F0")
+      .lineWidth(0.75)
+      .stroke();
+    doc.font(fonts.regular).fontSize(8.5).fillColor("#64748B").text(footerLeft, 50, footerY, {
+      width: contentWidth - 80,
+      lineBreak: false,
+    });
+    doc
+      .font(fonts.regular)
+      .fontSize(8.5)
+      .fillColor("#94A3B8")
+      .text(`Page ${i + 1} of ${range.count}`, pageWidth - 130, footerY, {
+        width: 80,
+        align: "right",
+        lineBreak: false,
+      });
   }
 
   doc.end();
