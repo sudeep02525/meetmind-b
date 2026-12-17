@@ -30,6 +30,8 @@ const companySchema = new mongoose.Schema(
     momTemplate: {
       headerText: { type: String, default: "", trim: true, maxlength: 300 },
       footerText: { type: String, default: "", trim: true, maxlength: 300 },
+      headerImageUrl: { type: String, default: "" },
+      footerImageUrl: { type: String, default: "" },
       showEvidence: { type: Boolean, default: true },
       showConsent: { type: Boolean, default: true },
       updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },

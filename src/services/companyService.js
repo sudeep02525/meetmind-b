@@ -106,15 +106,36 @@ async function getCompanyDashboard({ companyId }) {
 const MOM_TEMPLATE_DEFAULTS = {
   headerText: "",
   footerText: "",
+  headerImageUrl: "",
+  footerImageUrl: "",
   showEvidence: true,
   showConsent: true,
 };
+
+function sanitizeTemplateImage(value) {
+  if (value === undefined) return undefined;
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "";
+  if (
+    !trimmed.startsWith("data:image/") &&
+    !trimmed.startsWith("http://") &&
+    !trimmed.startsWith("https://")
+  ) {
+    throw ApiError.badRequest("Header/footer image must be a valid image file or URL.");
+  }
+  if (trimmed.length > 2 * 1024 * 1024) {
+    throw ApiError.badRequest("Header/footer image is too large (max ~1.5 MB).");
+  }
+  return trimmed;
+}
 
 function normalizeMomTemplate(company) {
   const saved = company?.momTemplate || {};
   return {
     headerText: saved.headerText || MOM_TEMPLATE_DEFAULTS.headerText,
     footerText: saved.footerText || MOM_TEMPLATE_DEFAULTS.footerText,
+    headerImageUrl: saved.headerImageUrl || MOM_TEMPLATE_DEFAULTS.headerImageUrl,
+    footerImageUrl: saved.footerImageUrl || MOM_TEMPLATE_DEFAULTS.footerImageUrl,
     showEvidence:
       saved.showEvidence === undefined ? true : Boolean(saved.showEvidence),
     showConsent:
@@ -134,6 +155,9 @@ async function updateMomTemplate({ companyId, payload, user }) {
   if (!company) throw ApiError.notFound("Company not found.");
 
   const current = company.momTemplate || {};
+  const nextHeaderImg = sanitizeTemplateImage(payload.headerImageUrl);
+  const nextFooterImg = sanitizeTemplateImage(payload.footerImageUrl);
+
   company.momTemplate = {
     headerText:
       payload.headerText === undefined
@@ -143,6 +167,10 @@ async function updateMomTemplate({ companyId, payload, user }) {
       payload.footerText === undefined
         ? current.footerText || ""
         : String(payload.footerText).trim(),
+    headerImageUrl:
+      nextHeaderImg === undefined ? current.headerImageUrl || "" : nextHeaderImg,
+    footerImageUrl:
+      nextFooterImg === undefined ? current.footerImageUrl || "" : nextFooterImg,
     showEvidence:
       payload.showEvidence === undefined
         ? current.showEvidence !== false

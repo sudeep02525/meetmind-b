@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Task, Project, ProjectMember, Meeting } from "../models/index.js";
 import {
   USER_ROLES,
+  isCompanyManager,
   PROJECT_ROLES,
   TASK_STATUSES,
   NOTIFICATION_TYPES,
@@ -55,7 +56,7 @@ function formatTask(t) {
 }
 
 async function getAccessibleProjectIds(user) {
-  if (user.role === USER_ROLES.COMPANY_ADMIN) {
+  if (isCompanyManager(user)) {
     const projects = await Project.find({ companyId: user.companyId }).select("_id").lean();
     return projects.map((p) => p._id);
   }
@@ -80,7 +81,7 @@ async function resolveTaskAuthorization({ taskId, user }) {
   }
 
   let projectRole = PROJECT_ROLES.MANAGER;
-  if (user.role !== USER_ROLES.COMPANY_ADMIN) {
+  if (!isCompanyManager(user)) {
     const membership = await ProjectMember.findOne({
       projectId: task.projectId,
       userId: user._id,
@@ -93,7 +94,7 @@ async function resolveTaskAuthorization({ taskId, user }) {
   }
 
   const isManager =
-    user.role === USER_ROLES.COMPANY_ADMIN || projectRole === PROJECT_ROLES.MANAGER;
+    isCompanyManager(user) || projectRole === PROJECT_ROLES.MANAGER;
   const isAssignee = String(task.assigneeId) === String(user._id);
 
   return { task, projectRole, isManager, isAssignee };
@@ -114,7 +115,7 @@ async function listTasks({ user, query }) {
     if (!project) {
       throw ApiError.notFound("Project not found.");
     }
-    if (user.role !== USER_ROLES.COMPANY_ADMIN) {
+    if (!isCompanyManager(user)) {
       const mem = await ProjectMember.findOne({
         projectId: project._id,
         userId: user._id,
@@ -124,7 +125,7 @@ async function listTasks({ user, query }) {
       }
     }
     filter.projectId = project._id;
-  } else if (user.role !== USER_ROLES.COMPANY_ADMIN) {
+  } else if (!isCompanyManager(user)) {
     const projectIds = await getAccessibleProjectIds(user);
     filter.projectId = { $in: projectIds };
   }
@@ -208,7 +209,7 @@ async function createTask({ project, projectRole, user, body }) {
   }
 
   if (
-    user.role !== USER_ROLES.COMPANY_ADMIN &&
+    !isCompanyManager(user) &&
     projectRole !== PROJECT_ROLES.MANAGER &&
     String(body.assigneeId) !== String(user._id)
   ) {

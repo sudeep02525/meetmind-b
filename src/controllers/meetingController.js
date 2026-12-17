@@ -10,7 +10,7 @@ import { Transcript } from "../models/Transcript.js";
 import { Insight } from "../models/Insight.js";
 import { ApiError } from "../utils/ApiError.js";
 import pdfService from "../services/pdfService.js";
-import { PROJECT_ROLES } from "../constants/enums.js";
+import { PROJECT_ROLES, isCompanyManager } from "../constants/enums.js";
 import { sendSuccess, sendPaginated } from "../utils/apiResponse.js";
 
 async function createMeeting(req, res) {
@@ -180,7 +180,7 @@ async function deleteMeeting(req, res) {
 
 
 async function assertCanEditMeeting({ meeting, user }) {
-  if (user.role === "company_admin") return;
+  if (isCompanyManager(user)) return;
   const membership = await ProjectMember.findOne({
     projectId: meeting.projectId,
     userId: user._id,

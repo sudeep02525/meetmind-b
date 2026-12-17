@@ -2,7 +2,7 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import { User, Company, Project, ProjectMember } from "../models/index.js";
-import { USER_ROLES, USER_STATUSES } from "../constants/enums.js";
+import { USER_ROLES, USER_STATUSES, isCompanyManager } from "../constants/enums.js";
 import { ApiError } from "../utils/ApiError.js";
 
 function extractAccessToken(req) {
@@ -90,7 +90,7 @@ function requireProjectRole(allowedProjectRoles = []) {
 
       req.project = project;
 
-      if (req.user.role === USER_ROLES.COMPANY_ADMIN) {
+      if (isCompanyManager(req.user)) {
         req.projectRole = "manager";
         return next();
       }

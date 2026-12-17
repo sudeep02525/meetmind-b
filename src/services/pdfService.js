@@ -47,7 +47,26 @@ function drawSectionHeading(doc, fonts, title) {
   doc.moveDown(0.35);
 }
 
-function streamMomPdf(
+async function loadImageBuffer(src) {
+  if (!src || typeof src !== "string") return null;
+  try {
+    if (src.startsWith("data:image/")) {
+      const idx = src.indexOf(";base64,");
+      if (idx === -1) return null;
+      return Buffer.from(src.slice(idx + 8), "base64");
+    }
+    if (src.startsWith("http://") || src.startsWith("https://")) {
+      const resp = await fetch(src, { signal: AbortSignal.timeout(3000) });
+      if (!resp.ok) return null;
+      return Buffer.from(await resp.arrayBuffer());
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function streamMomPdf(
   res,
   { company, project, meeting, insights, attendees, approval = {}, consent = {}, template = {} }
 ) {
@@ -69,12 +88,18 @@ function streamMomPdf(
   const contentWidth = pageWidth - 100;
   const isApproved = Boolean(approval.isApproved);
 
+  const [headerImgBuf, footerImgBuf, companyLogoBuf] = await Promise.all([
+    loadImageBuffer(template.headerImageUrl),
+    loadImageBuffer(template.footerImageUrl),
+    template.headerImageUrl ? Promise.resolve(null) : loadImageBuffer(company?.logoUrl),
+  ]);
+
   // Top brand accent strip
   doc.rect(0, 0, pageWidth, 6).fill("#0F243D");
   doc.rect(0, 6, pageWidth, 2).fill("#0EA5E9");
 
-  // Designed Header Bar
-  const headerTop = 24;
+  // Designed Header Bar: custom header image OR fallback to company details
+  const headerTop = 22;
   const orgLabel = [
     company?.name || "MeetMind",
     project?.name ? `${project.name}${project?.key ? ` (${project.key})` : ""}` : "",
@@ -82,27 +107,44 @@ function streamMomPdf(
     .filter(Boolean)
     .join("  •  ");
 
-  doc.font(fonts.bold).fontSize(9.5).fillColor("#0F243D").text(orgLabel, 50, headerTop, {
-    width: contentWidth - 110,
-  });
-
-  if (template.headerText) {
-    doc.font(fonts.regular).fontSize(8.5).fillColor("#64748B").text(template.headerText, 50, doc.y + 1, {
-      width: contentWidth - 110,
+  let headerBottomY = headerTop + 26;
+  if (headerImgBuf) {
+    try {
+      doc.image(headerImgBuf, 50, headerTop, { fit: [contentWidth - 110, 42] });
+      headerBottomY = headerTop + 46;
+    } catch {
+      doc.font(fonts.bold).fontSize(9.5).fillColor("#0F243D").text(orgLabel, 50, headerTop, {
+        width: contentWidth - 110,
+      });
+      headerBottomY = Math.max(doc.y + 4, headerTop + 26);
+    }
+  } else {
+    let textX = 50;
+    if (companyLogoBuf) {
+      try {
+        doc.image(companyLogoBuf, 50, headerTop - 2, { fit: [24, 24] });
+        textX = 80;
+      } catch {
+        textX = 50;
+      }
+    }
+    doc.font(fonts.bold).fontSize(9.5).fillColor("#0F243D").text(orgLabel, textX, headerTop + 3, {
+      width: contentWidth - 110 - (textX - 50),
     });
+    headerBottomY = Math.max(doc.y + 6, headerTop + 26);
   }
 
   // Right status badge in header
   const statusText = isApproved ? "APPROVED" : "DRAFT";
   const badgeBg = isApproved ? "#ECFDF5" : "#FFFBEB";
   const badgeFg = isApproved ? "#047857" : "#B45309";
-  doc.roundedRect(pageWidth - 134, headerTop - 2, 84, 20, 10).fill(badgeBg);
-  doc.font(fonts.bold).fontSize(8).fillColor(badgeFg).text(statusText, pageWidth - 134, headerTop + 4, {
+  doc.roundedRect(pageWidth - 134, headerTop, 84, 20, 10).fill(badgeBg);
+  doc.font(fonts.bold).fontSize(8).fillColor(badgeFg).text(statusText, pageWidth - 134, headerTop + 6, {
     width: 84,
     align: "center",
   });
 
-  doc.y = Math.max(doc.y, headerTop + 26);
+  doc.y = headerBottomY;
   doc.moveTo(50, doc.y).lineTo(pageWidth - 50, doc.y).strokeColor("#E2E8F0").lineWidth(1).stroke();
   doc.moveDown(0.7);
 
@@ -246,29 +288,39 @@ function streamMomPdf(
     }
   }
 
-  // Designed Footer on every page
+  // Designed Footer on every page: custom footer image OR fallback to company details
   const range = doc.bufferedPageRange();
-  const footerLeft =
-    template.footerText || `${company?.name || "MeetMind"}  ·  Evidence-linked Minutes of Meeting`;
+  const footerLeft = `${company?.name || "MeetMind"}  ·  Evidence-linked Minutes of Meeting`;
 
   for (let i = 0; i < range.count; i++) {
     doc.switchToPage(range.start + i);
-    const footerY = doc.page.height - 46;
+    const footerY = doc.page.height - 48;
     doc
       .moveTo(50, footerY - 8)
       .lineTo(pageWidth - 50, footerY - 8)
       .strokeColor("#E2E8F0")
       .lineWidth(0.75)
       .stroke();
-    doc.font(fonts.regular).fontSize(8.5).fillColor("#64748B").text(footerLeft, 50, footerY, {
-      width: contentWidth - 80,
-      lineBreak: false,
-    });
+    let renderedFooterImg = false;
+    if (footerImgBuf) {
+      try {
+        doc.image(footerImgBuf, 50, footerY - 3, { fit: [contentWidth - 95, 28] });
+        renderedFooterImg = true;
+      } catch {
+        renderedFooterImg = false;
+      }
+    }
+    if (!renderedFooterImg) {
+      doc.font(fonts.regular).fontSize(8.5).fillColor("#64748B").text(footerLeft, 50, footerY, {
+        width: contentWidth - 80,
+        lineBreak: false,
+      });
+    }
     doc
       .font(fonts.regular)
       .fontSize(8.5)
       .fillColor("#94A3B8")
-      .text(`Page ${i + 1} of ${range.count}`, pageWidth - 130, footerY, {
+      .text(`Page ${i + 1} of ${range.count}`, pageWidth - 130, footerY + 2, {
         width: 80,
         align: "right",
         lineBreak: false,

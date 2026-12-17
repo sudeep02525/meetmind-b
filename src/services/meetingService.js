@@ -11,6 +11,7 @@ import {
 } from "../models/index.js";
 import {
   USER_ROLES,
+  isCompanyManager,
   PROJECT_ROLES,
   MEETING_STATUSES,
   ACTION_ITEM_STATUSES,
@@ -50,7 +51,7 @@ async function resolveAuthorizedMeeting({ meetingId, user, requiredProjectRoles 
   }
 
   let projectRole = PROJECT_ROLES.MANAGER;
-  if (user.role !== USER_ROLES.COMPANY_ADMIN) {
+  if (!isCompanyManager(user)) {
     const membership = await ProjectMember.findOne({
       projectId: project._id,
       userId: user._id,

@@ -4,6 +4,9 @@ const USER_ROLES = {
   MEMBER: "member",
 };
 
+const isCompanyManager = (user) =>
+  user?.role === USER_ROLES.COMPANY_ADMIN || user?.role === USER_ROLES.PROJECT_MANAGER;
+
 const USER_STATUSES = {
   INVITED: "invited",
   ACTIVE: "active",
@@ -118,6 +121,7 @@ const ALLOWED_AUDIO_MIMES = new Set([
 export {
   MEETING_STATUS_ALIASES,
   USER_ROLES,
+  isCompanyManager,
   USER_STATUSES,
   PROJECT_ROLES,
   PROJECT_STATUSES,
@@ -134,6 +138,7 @@ export {
 export default {
   MEETING_STATUS_ALIASES,
   USER_ROLES,
+  isCompanyManager,
   USER_STATUSES,
   PROJECT_ROLES,
   PROJECT_STATUSES,

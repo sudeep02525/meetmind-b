@@ -9,6 +9,7 @@ import {
 } from "../models/index.js";
 import {
   USER_ROLES,
+  isCompanyManager,
   USER_STATUSES,
   PROJECT_ROLES,
   PROJECT_STATUSES,
@@ -39,7 +40,7 @@ async function listProjects({ user, query }) {
     .lean();
   const myRoleMap = new Map(userMemberships.map((m) => [String(m.projectId), m.role]));
 
-  if (user.role !== USER_ROLES.COMPANY_ADMIN) {
+  if (!isCompanyManager(user)) {
     filter._id = { $in: userMemberships.map((m) => m.projectId) };
   }
 
@@ -86,10 +87,9 @@ async function listProjects({ user, query }) {
     const pid = String(p._id);
     const allMembers = membersByProject.get(pid) || [];
     const openTasks = openTaskMap.get(pid) || 0;
-    const myRole =
-      user.role === USER_ROLES.COMPANY_ADMIN
-        ? PROJECT_ROLES.MANAGER
-        : myRoleMap.get(pid) || PROJECT_ROLES.MEMBER;
+    const myRole = isCompanyManager(user)
+      ? PROJECT_ROLES.MANAGER
+      : myRoleMap.get(pid) || PROJECT_ROLES.MEMBER;
 
     return {
       _id: pid,

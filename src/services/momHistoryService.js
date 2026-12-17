@@ -2,7 +2,7 @@ import { Meeting } from "../models/Meeting.js";
 import { Insight } from "../models/Insight.js";
 import { ProjectMember } from "../models/ProjectMember.js";
 import { Project } from "../models/Project.js";
-import { USER_ROLES, MEETING_STATUSES } from "../constants/enums.js";
+import { USER_ROLES, MEETING_STATUSES, isCompanyManager } from "../constants/enums.js";
 import { buildPagination, buildMeta } from "../utils/apiResponse.js";
 
 /**
@@ -13,7 +13,7 @@ import { buildPagination, buildMeta } from "../utils/apiResponse.js";
  */
 
 async function accessibleProjectIds(user) {
-  if (user.role === USER_ROLES.COMPANY_ADMIN) {
+  if (isCompanyManager(user)) {
     const projects = await Project.find({ companyId: user.companyId })
       .select("_id")
       .lean();
