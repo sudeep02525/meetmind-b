@@ -19,6 +19,15 @@ async function inviteUser(req, res) {
   return sendSuccess(res, 201, "Employee invited.", data);
 }
 
+async function resendInvite(req, res) {
+  const data = await userService.resendInvite({
+    company: req.company,
+    inviter: req.user,
+    userId: req.params.userId,
+  });
+  return sendSuccess(res, 200, "Invite link regenerated.", data);
+}
+
 async function acceptInvite(req, res) {
   const { tokens, ...session } = await userService.acceptInvite({
     ...req.body,
@@ -64,6 +73,7 @@ async function updateMe(req, res) {
 export {
   listUsers,
   inviteUser,
+  resendInvite,
   acceptInvite,
   updateUser,
   deactivateUser,
@@ -73,6 +83,7 @@ export {
 export default {
   listUsers,
   inviteUser,
+  resendInvite,
   acceptInvite,
   updateUser,
   deactivateUser,

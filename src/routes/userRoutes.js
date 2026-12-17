@@ -34,6 +34,12 @@ router.post(
   validate(inviteUserSchema),
   userController.inviteUser
 );
+router.post(
+  "/:userId/resend-invite",
+  requireAuth,
+  requireRole(USER_ROLES.COMPANY_ADMIN),
+  userController.resendInvite
+);
 router.patch(
   "/:userId",
   requireAuth,

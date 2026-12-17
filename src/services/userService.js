@@ -47,6 +47,17 @@ async function listUsers({ companyId, query }) {
   };
 }
 
+const INVITE_TTL_MS = 72 * 60 * 60 * 1000;
+
+function buildInviteLink({ company, inviter, user, rawToken }) {
+  const params = new URLSearchParams({
+    company: company.name,
+    inviter: inviter.name,
+    name: user.name,
+  });
+  return `${env.frontendUrl}/invite/${rawToken}?${params.toString()}`;
+}
+
 async function inviteUser({ company, inviter, name, email, role }) {
   const existing = await User.findOne({ email: email.toLowerCase() }).lean();
   if (existing) {
@@ -56,7 +67,7 @@ async function inviteUser({ company, inviter, name, email, role }) {
   }
 
   const rawToken = generateOpaqueToken(24);
-  const inviteExpiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+  const inviteExpiresAt = new Date(Date.now() + INVITE_TTL_MS);
 
   const user = await User.create({
     companyId: company._id,
@@ -69,15 +80,39 @@ async function inviteUser({ company, inviter, name, email, role }) {
     invitedBy: inviter._id,
   });
 
-  const params = new URLSearchParams({
-    company: company.name,
-    inviter: inviter.name,
-    name: user.name,
-  });
-  const inviteLink = `${env.frontendUrl}/invite/${rawToken}?${params.toString()}`;
+  const inviteLink = buildInviteLink({ company, inviter, user, rawToken });
 
   if (!env.isProd) {
     console.log(`[Invite] ${user.email} -> ${inviteLink}`);
+  }
+
+  return {
+    user: authService.sanitizeUser(user),
+    inviteLink,
+    link: inviteLink,
+  };
+}
+
+async function resendInvite({ company, inviter, userId }) {
+  const user = await User.findOne({ _id: userId, companyId: company._id });
+  if (!user) {
+    throw ApiError.notFound("Employee not found.");
+  }
+
+  if (user.status !== USER_STATUSES.INVITED) {
+    throw ApiError.badRequest("Only pending invitations can be resent.");
+  }
+
+  const rawToken = generateOpaqueToken(24);
+  user.inviteToken = sha256(rawToken);
+  user.inviteExpiresAt = new Date(Date.now() + INVITE_TTL_MS);
+  user.invitedBy = inviter._id;
+  await user.save();
+
+  const inviteLink = buildInviteLink({ company, inviter, user, rawToken });
+
+  if (!env.isProd) {
+    console.log(`[Invite resend] ${user.email} -> ${inviteLink}`);
   }
 
   return {
@@ -216,6 +251,7 @@ async function updateMe({ userId, name, avatarUrl, currentPassword, newPassword 
 export {
   listUsers,
   inviteUser,
+  resendInvite,
   acceptInvite,
   updateUser,
   deactivateUser,
@@ -224,6 +260,7 @@ export {
 export default {
   listUsers,
   inviteUser,
+  resendInvite,
   acceptInvite,
   updateUser,
   deactivateUser,
