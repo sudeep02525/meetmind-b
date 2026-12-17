@@ -10,7 +10,9 @@ const inviteUserSchema = {
       .min(2, "Name must be at least 2 characters")
       .max(60, "Name must be at most 60 characters"),
     email: z.string().trim().toLowerCase().email("Enter a valid email"),
-    role: z.enum([USER_ROLES.MEMBER, USER_ROLES.COMPANY_ADMIN]).default(USER_ROLES.MEMBER),
+    role: z
+      .enum([USER_ROLES.MEMBER, USER_ROLES.PROJECT_MANAGER, USER_ROLES.COMPANY_ADMIN])
+      .default(USER_ROLES.MEMBER),
   }),
 };
 
@@ -30,7 +32,9 @@ const acceptInviteSchema = {
 const updateUserSchema = {
   body: z
     .object({
-      role: z.enum([USER_ROLES.MEMBER, USER_ROLES.COMPANY_ADMIN]).optional(),
+      role: z
+        .enum([USER_ROLES.MEMBER, USER_ROLES.PROJECT_MANAGER, USER_ROLES.COMPANY_ADMIN])
+        .optional(),
       status: z.enum([USER_STATUSES.ACTIVE, USER_STATUSES.INACTIVE]).optional(),
     })
     .refine((data) => data.role !== undefined || data.status !== undefined, {

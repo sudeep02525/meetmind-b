@@ -1,5 +1,6 @@
 const USER_ROLES = {
   COMPANY_ADMIN: "company_admin",
+  PROJECT_MANAGER: "project_manager",
   MEMBER: "member",
 };
 

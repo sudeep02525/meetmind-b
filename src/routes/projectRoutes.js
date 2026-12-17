@@ -19,7 +19,7 @@ router.get("/", requireAuth, projectController.listProjects);
 router.post(
   "/",
   requireAuth,
-  requireRole(USER_ROLES.COMPANY_ADMIN),
+  requireRole(USER_ROLES.COMPANY_ADMIN, USER_ROLES.PROJECT_MANAGER),
   validate(createProjectSchema),
   projectController.createProject
 );
