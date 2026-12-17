@@ -58,22 +58,16 @@ await check("GET /health returns 200 and a success envelope", async () => {
   assert.equal(body.success, true);
 });
 
-await check("GET /api/v1/health returns 200", async () => {
-  const { res, body } = await call("/api/v1/health");
-  assert.equal(res.status, 200);
-  assert.equal(body.success, true);
-});
-
 // ---------------------------------------------------------------- routing
 await check("unknown route returns 404 with a code", async () => {
-  const { res, body } = await call("/api/v1/definitely-not-a-route");
+  const { res, body } = await call("/definitely-not-a-route");
   assert.equal(res.status, 404);
   assert.equal(body.success, false);
   assert.ok(body.code, "404 body must carry a code");
 });
 
 await check("malformed JSON body returns 400, not a crash", async () => {
-  const res = await fetch(`${base}/api/v1/auth/login`, {
+  const res = await fetch(`${base}/auth/login`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: "{ this is not json",
@@ -83,7 +77,7 @@ await check("malformed JSON body returns 400, not a crash", async () => {
 
 // ---------------------------------------------------------------- validation
 await check("POST /auth/login with an empty body returns VALIDATION_ERROR", async () => {
-  const { res, body } = await call("/api/v1/auth/login", { method: "POST", body: "{}" });
+  const { res, body } = await call("/auth/login", { method: "POST", body: "{}" });
   assert.equal(res.status, 400);
   assert.equal(body.success, false);
   assert.equal(body.code, "VALIDATION_ERROR");
@@ -91,7 +85,7 @@ await check("POST /auth/login with an empty body returns VALIDATION_ERROR", asyn
 });
 
 await check("POST /auth/login with a bad email returns VALIDATION_ERROR", async () => {
-  const { res, body } = await call("/api/v1/auth/login", {
+  const { res, body } = await call("/auth/login", {
     method: "POST",
     body: JSON.stringify({ email: "not-an-email", password: "" }),
   });
@@ -100,7 +94,7 @@ await check("POST /auth/login with a bad email returns VALIDATION_ERROR", async 
 });
 
 await check("POST /auth/register-company rejects a weak password", async () => {
-  const { res, body } = await call("/api/v1/auth/register-company", {
+  const { res, body } = await call("/auth/register-company", {
     method: "POST",
     body: JSON.stringify({
       companyName: "ABC Technologies",
@@ -115,32 +109,32 @@ await check("POST /auth/register-company rejects a weak password", async () => {
 
 // ---------------------------------------------------------------- auth gate
 const PROTECTED = [
-  ["GET", "/api/v1/auth/me"],
-  ["GET", "/api/v1/projects"],
-  ["POST", "/api/v1/projects"],
-  ["GET", "/api/v1/projects/65f000000000000000000001"],
-  ["GET", "/api/v1/projects/65f000000000000000000001/reports"],
-  ["GET", "/api/v1/projects/65f000000000000000000001/dashboard"],
-  ["GET", "/api/v1/tasks"],
-  ["GET", "/api/v1/tasks/summary"],
-  ["POST", "/api/v1/tasks/65f000000000000000000002/comments"],
-  ["GET", "/api/v1/notifications"],
-  ["GET", "/api/v1/notifications/unread-count"],
-  ["GET", "/api/v1/meetings/65f000000000000000000003"],
-  ["GET", "/api/v1/meetings/65f000000000000000000003/transcript"],
-  ["GET", "/api/v1/meetings/65f000000000000000000003/speakers"],
-  ["PATCH", "/api/v1/meetings/65f000000000000000000003/speakers/spk_1"],
-  ["POST", "/api/v1/meetings/65f000000000000000000003/upload-url"],
-  ["POST", "/api/v1/meetings/65f000000000000000000003/approve"],
-  ["POST", "/api/v1/meetings/65f000000000000000000003/reprocess"],
-  ["DELETE", "/api/v1/meetings/65f000000000000000000003/recording"],
-  ["GET", "/api/v1/users"],
-  ["GET", "/api/v1/companies/me"],
-  ["GET", "/api/v1/search?q=login"],
+  ["GET", "/auth/me"],
+  ["GET", "/projects"],
+  ["POST", "/projects"],
+  ["GET", "/projects/65f000000000000000000001"],
+  ["GET", "/projects/65f000000000000000000001/reports"],
+  ["GET", "/projects/65f000000000000000000001/dashboard"],
+  ["GET", "/tasks"],
+  ["GET", "/tasks/summary"],
+  ["POST", "/tasks/65f000000000000000000002/comments"],
+  ["GET", "/notifications"],
+  ["GET", "/notifications/unread-count"],
+  ["GET", "/meetings/65f000000000000000000003"],
+  ["GET", "/meetings/65f000000000000000000003/transcript"],
+  ["GET", "/meetings/65f000000000000000000003/speakers"],
+  ["PATCH", "/meetings/65f000000000000000000003/speakers/spk_1"],
+  ["POST", "/meetings/65f000000000000000000003/upload-url"],
+  ["POST", "/meetings/65f000000000000000000003/approve"],
+  ["POST", "/meetings/65f000000000000000000003/reprocess"],
+  ["DELETE", "/meetings/65f000000000000000000003/recording"],
+  ["GET", "/users"],
+  ["GET", "/companies/me"],
+  ["GET", "/search?q=login"],
 ];
 
 for (const [method, path] of PROTECTED) {
-  await check(`${method} ${path.replace("/api/v1", "")} is blocked without a session`, async () => {
+  await check(`${method} ${path.replace("", "")} is blocked without a session`, async () => {
     const { res, body } = await call(path, { method });
     assert.equal(res.status, 401, `expected 401, got ${res.status}`);
     assert.equal(body.success, false);
@@ -153,7 +147,7 @@ for (const [method, path] of PROTECTED) {
 
 // the upload endpoint is token-authenticated, not cookie-authenticated
 await check("POST /meetings/:id/audio/upload rejects a missing upload token", async () => {
-  const res = await fetch(`${base}/api/v1/meetings/65f000000000000000000003/audio/upload`, {
+  const res = await fetch(`${base}/meetings/65f000000000000000000003/audio/upload`, {
     method: "POST",
   });
   assert.ok(res.status >= 400 && res.status < 500, `expected a 4xx, got ${res.status}`);
@@ -167,7 +161,7 @@ await check("helmet sets the basic security headers", async () => {
 });
 
 await check("CORS allows the frontend origin with credentials", async () => {
-  const res = await fetch(`${base}/api/v1/auth/me`, {
+  const res = await fetch(`${base}/auth/me`, {
     method: "OPTIONS",
     headers: {
       origin: "http://localhost:3000",
@@ -180,7 +174,7 @@ await check("CORS allows the frontend origin with credentials", async () => {
 });
 
 await check("a disallowed origin gets no allow-origin header", async () => {
-  const res = await fetch(`${base}/api/v1/auth/me`, {
+  const res = await fetch(`${base}/auth/me`, {
     method: "OPTIONS",
     headers: { origin: "http://evil.example.com", "access-control-request-method": "GET" },
   });

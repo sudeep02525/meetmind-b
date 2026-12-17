@@ -64,7 +64,7 @@ async function runSmoke() {
 
   const server = app.listen(0);
   const { port } = server.address();
-  const baseUrl = `http://127.0.0.1:${port}/api/v1`;
+  const baseUrl = `http://127.0.0.1:${port}`;
 
   try {
     console.log(`[Smoke] Running against ${baseUrl}`);

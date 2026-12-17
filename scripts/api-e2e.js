@@ -17,7 +17,7 @@
  */
 
 const BASE = (process.env.BASE_URL || "http://localhost:5000").replace(/\/+$/, "");
-const API = `${BASE}/api/v1`;
+const API = BASE;
 const TEST_AUDIO = process.env.TEST_AUDIO || "";
 const KEEP_DATA = process.env.KEEP_DATA === "1";
 const LIST_ONLY = process.argv.includes("--list");

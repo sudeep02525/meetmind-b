@@ -49,8 +49,8 @@ app.use(cookieParser());
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,
-    message: "MeetMind API v1 is running.",
-    data: { status: "ok", health: "/api/v1/health" },
+    message: "MeetMind API is running.",
+    data: { status: "ok", health: "/health" },
   });
 });
 
@@ -62,23 +62,15 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.get("/api/v1/health", (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "MeetMind API v1 is healthy.",
-    data: { status: "ok", timestamp: new Date().toISOString() },
-  });
-});
-
-// API v1 routes
-app.use("/api/v1/auth", authRoutes);
-app.use("/api/v1/users", userRoutes);
-app.use("/api/v1/companies", companyRoutes);
-app.use("/api/v1/projects", projectRoutes);
-app.use("/api/v1/meetings", meetingRoutes);
-app.use("/api/v1/tasks", taskRoutes);
-app.use("/api/v1/notifications", notificationRoutes);
-app.use("/api/v1/search", searchRoutes);
+// API routes
+app.use("/auth", authRoutes);
+app.use("/users", userRoutes);
+app.use("/companies", companyRoutes);
+app.use("/projects", projectRoutes);
+app.use("/meetings", meetingRoutes);
+app.use("/tasks", taskRoutes);
+app.use("/notifications", notificationRoutes);
+app.use("/search", searchRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

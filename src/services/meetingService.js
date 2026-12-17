@@ -231,7 +231,7 @@ async function createMeeting({ project, user, file, body }) {
     progress: 10,
     audio: {
       key: file.path,
-      url: `/api/v1/meetings/${meetingId}/audio`,
+      url: `/meetings/${meetingId}/audio`,
       mimeType: file.mimetype || "audio/webm",
       sizeBytes: file.size || 0,
       originalName: file.originalname || "recording.webm",

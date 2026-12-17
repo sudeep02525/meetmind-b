@@ -29,7 +29,7 @@ function createUploadTarget({ meeting, user }) {
   );
 
   return {
-    uploadUrl: `/api/v1/meetings/${meeting._id}/audio/upload`,
+    uploadUrl: `/meetings/${meeting._id}/audio/upload`,
     method: "POST",
     contentType: "multipart/form-data",
     field: "audio",

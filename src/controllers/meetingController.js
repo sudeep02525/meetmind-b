@@ -251,7 +251,7 @@ async function attachAudio(req, res) {
 
   meeting.audio = {
     key: req.file.path,
-    url: `/api/v1/meetings/${meeting._id}/audio`,
+    url: `/meetings/${meeting._id}/audio`,
     mimeType: req.file.mimetype || "audio/webm",
     sizeBytes: req.file.size || 0,
     originalName: req.file.originalname || "recording.webm",
@@ -265,7 +265,7 @@ async function attachAudio(req, res) {
 
   return sendSuccess(res, 200, "Audio attached.", {
     meeting: { _id: meeting._id, status: meeting.status, durationSec },
-    next: `POST /api/v1/meetings/${meeting._id}/reprocess`,
+    next: `POST /meetings/${meeting._id}/reprocess`,
   });
 }
 

@@ -196,7 +196,7 @@ async function seedDemo() {
     approvedAt: new Date(Date.now() - 36 * 60 * 60 * 1000),
     consentAccepted: true,
   });
-  approvedMeeting.audio.url = `/api/v1/meetings/${approvedMeeting._id}/audio`;
+  approvedMeeting.audio.url = `/meetings/${approvedMeeting._id}/audio`;
   await approvedMeeting.save();
 
   const segments1 = [
@@ -375,7 +375,7 @@ async function seedDemo() {
     createdBy: pm._id,
     consentAccepted: true,
   });
-  draftMeeting.audio.url = `/api/v1/meetings/${draftMeeting._id}/audio`;
+  draftMeeting.audio.url = `/meetings/${draftMeeting._id}/audio`;
   await draftMeeting.save();
 
   const segments2 = [
