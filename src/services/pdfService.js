@@ -117,13 +117,6 @@ function streamMomPdf(
       color: "#334155",
       bold: false,
     },
-    {
-      text: isApproved
-        ? `Approved by ${approval.name || "a project manager"}${approval.at ? ` on ${formatDate(approval.at, timezone)}` : ""}`
-        : "Draft — not yet approved by a project manager",
-      color: isApproved ? "#059669" : "#B45309",
-      bold: true,
-    },
   ];
 
   if (consent.confirmed && template.showConsent !== false) {
