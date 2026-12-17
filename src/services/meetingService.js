@@ -23,6 +23,7 @@ import { escapeRegex } from "../utils/crypto.js";
 import audioService from "./audioService.js";
 import pipelineService from "./pipelineService.js";
 import notificationService from "./notificationService.js";
+import uploadService from "./uploadService.js";
 
 /**
  * Loads a meeting scoped by companyId and checks the user's project membership/role.
@@ -217,6 +218,7 @@ async function createMeeting({ project, user, file, body }) {
   }
 
   const durationSec = await audioService.probeDurationSec(file.path);
+  const storedKey = await uploadService.saveFileToGridFS(file);
   const meetingId = new mongoose.Types.ObjectId();
 
   const meeting = await Meeting.create({
@@ -231,7 +233,7 @@ async function createMeeting({ project, user, file, body }) {
     stageMessage: "Audio received",
     progress: 10,
     audio: {
-      key: file.path,
+      key: storedKey,
       url: `/meetings/${meetingId}/audio`,
       mimeType: file.mimetype || "audio/webm",
       sizeBytes: file.size || 0,
@@ -346,54 +348,11 @@ async function getMeetingTranscript({ meeting }) {
   };
 }
 
-function streamMeetingAudio(req, res, meeting) {
-  const filePath = meeting.audio?.key;
-  if (!filePath || !fs.existsSync(filePath)) {
-    throw ApiError.notFound("Audio recording not found.");
-  }
-
-  const stat = fs.statSync(filePath);
-  const totalSize = stat.size;
-  const contentType = meeting.audio?.mimeType || "audio/webm";
-  const range = req.headers.range;
-
-  res.setHeader("Accept-Ranges", "bytes");
-  res.setHeader("Content-Type", contentType);
-
-  if (range) {
-    const match = range.match(/bytes=(\d*)-(\d*)/);
-    if (!match) {
-      res.status(416).setHeader("Content-Range", `bytes */${totalSize}`).end();
-      return;
-    }
-
-    const start = match[1] ? Number.parseInt(match[1], 10) : 0;
-    const end = match[2]
-      ? Math.min(Number.parseInt(match[2], 10), totalSize - 1)
-      : totalSize - 1;
-
-    if (start >= totalSize || start > end) {
-      res.status(416).setHeader("Content-Range", `bytes */${totalSize}`).end();
-      return;
-    }
-
-    const chunkSize = end - start + 1;
-    res.writeHead(206, {
-      "Content-Range": `bytes ${start}-${end}/${totalSize}`,
-      "Accept-Ranges": "bytes",
-      "Content-Length": chunkSize,
-      "Content-Type": contentType,
-    });
-    fs.createReadStream(filePath, { start, end }).pipe(res);
-    return;
-  }
-
-  res.writeHead(200, {
-    "Content-Length": totalSize,
-    "Content-Type": contentType,
-    "Accept-Ranges": "bytes",
+async function streamMeetingAudio(req, res, meeting) {
+  return uploadService.streamStoredAudio(req, res, {
+    fileKey: meeting.audio?.key,
+    mimeType: meeting.audio?.mimeType,
   });
-  fs.createReadStream(filePath).pipe(res);
 }
 
 async function getMeetingMom({ meeting, project }) {
@@ -744,7 +703,7 @@ async function deleteMeeting({ meeting }) {
   ]);
 
   if (audioPath) {
-    await fs.promises.unlink(audioPath).catch(() => {});
+    await uploadService.removeStoredFile(audioPath);
   }
 
   return { deleted: true };

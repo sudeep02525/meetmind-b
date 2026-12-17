@@ -19,6 +19,7 @@ import sarvamService from "./sarvamService.js";
 import sarvamBatchService from "./sarvamBatchService.js";
 import speakerService from "./speakerService.js";
 import notificationService from "./notificationService.js";
+import uploadService from "./uploadService.js";
 
 const activeJobs = new Set();
 
@@ -49,10 +50,11 @@ async function runMeetingPipeline(meetingId) {
     if (!meeting) return;
 
     const company = await Company.findById(meeting.companyId).lean();
-    const audioPath = meeting.audio?.key;
-    if (!audioPath || !fs.existsSync(audioPath)) {
-      throw new Error("Uploaded audio file could not be found on disk.");
-    }
+    const audioPath = await uploadService.materializeAudioFile(
+      meeting.audio?.key,
+      workDir,
+      meeting.audio?.originalName
+    );
 
     // 1. Transcribing
     await setMeetingStage(meeting._id, MEETING_STATUSES.TRANSCRIBING, { progress: 25 });

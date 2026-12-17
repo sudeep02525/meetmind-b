@@ -248,9 +248,10 @@ async function attachAudio(req, res) {
   if (!meeting) throw ApiError.notFound("Meeting not found.");
 
   const durationSec = await audioService.probeDurationSec(req.file.path);
+  const storedKey = await uploadService.saveFileToGridFS(req.file);
 
   meeting.audio = {
-    key: req.file.path,
+    key: storedKey,
     url: `/meetings/${meeting._id}/audio`,
     mimeType: req.file.mimetype || "audio/webm",
     sizeBytes: req.file.size || 0,
