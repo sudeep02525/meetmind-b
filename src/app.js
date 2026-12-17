@@ -72,6 +72,7 @@ app.use("/meetings", meetingRoutes);
 app.use("/tasks", taskRoutes);
 app.use("/notifications", notificationRoutes);
 app.use("/search", searchRoutes);
+app.use("/moms", momRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
