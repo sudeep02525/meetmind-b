@@ -59,6 +59,11 @@ function buildInviteLink({ company, inviter, user, rawToken }) {
 }
 
 async function inviteUser({ company, inviter, name, email, role }) {
+  const targetRole = role || USER_ROLES.MEMBER;
+  if (inviter.role === USER_ROLES.PROJECT_MANAGER && targetRole !== USER_ROLES.MEMBER) {
+    throw ApiError.forbidden("Project managers can only invite members.");
+  }
+
   const existing = await User.findOne({ email: email.toLowerCase() }).lean();
   if (existing) {
     throw ApiError.duplicate("A user with this email already exists.", [

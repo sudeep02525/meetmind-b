@@ -25,19 +25,24 @@ router.post(
 router.get("/me", requireAuth, userController.getMe);
 router.patch("/me", requireAuth, validate(updateMeSchema), userController.updateMe);
 
-// Admin team management
-router.get("/", requireAuth, requireRole(USER_ROLES.COMPANY_ADMIN), userController.listUsers);
+// Admin & Project Manager team management
+router.get(
+  "/",
+  requireAuth,
+  requireRole(USER_ROLES.COMPANY_ADMIN, USER_ROLES.PROJECT_MANAGER),
+  userController.listUsers
+);
 router.post(
   "/invite",
   requireAuth,
-  requireRole(USER_ROLES.COMPANY_ADMIN),
+  requireRole(USER_ROLES.COMPANY_ADMIN, USER_ROLES.PROJECT_MANAGER),
   validate(inviteUserSchema),
   userController.inviteUser
 );
 router.post(
   "/:userId/resend-invite",
   requireAuth,
-  requireRole(USER_ROLES.COMPANY_ADMIN),
+  requireRole(USER_ROLES.COMPANY_ADMIN, USER_ROLES.PROJECT_MANAGER),
   userController.resendInvite
 );
 router.patch(
