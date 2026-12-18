@@ -336,6 +336,23 @@ function resolveEvidenceFromIds(segIds, segmentMap) {
   return evidence;
 }
 
+function isOwnerMentionedInTranscript(ownerNameRaw, fullTranscriptText) {
+  if (!ownerNameRaw || typeof ownerNameRaw !== "string") return false;
+  const cleaned = ownerNameRaw.trim().toLowerCase();
+  if (!cleaned || ["unassigned", "unknown", "tbd", "none", "team"].includes(cleaned)) {
+    return false;
+  }
+  const haystack = String(fullTranscriptText || "").toLowerCase();
+  if (!haystack) return false;
+  if (haystack.includes(cleaned)) return true;
+
+  const tokens = cleaned.split(/\s+/).filter((t) => t.length >= 2);
+  return tokens.some((token) => {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, "u").test(haystack);
+  });
+}
+
 function resolveOwnerUserId(ownerNameRaw, projectMembers) {
   if (!ownerNameRaw || typeof ownerNameRaw !== "string") return null;
   const query = ownerNameRaw.trim().toLowerCase();
@@ -411,13 +428,13 @@ async function extractInsights({ transcript, meeting, company, projectMembers })
     .join("\n");
 
   const systemPrompt = [
-    "You are MeetMind, a strict factual meeting analyst.",
+    "You are Verbexa, a strict factual meeting analyst.",
     "Extract summary, highlights, decisions, openQuestions, and actionItems from the transcript.",
     "NON-NEGOTIABLE RULES:",
     "1. Only use information explicitly present in the transcript. Never invent or infer unstated facts.",
     "2. Every highlight, decision, openQuestion, and actionItem MUST cite at least one real segId from the transcript in evidenceSegIds.",
     "3. Tentative statements (e.g. 'We may launch Friday', 'confirm nahi hai') are openQuestions, NOT decisions. Committed tasks (e.g. 'Riya will finish by Wednesday') are both a decision and an actionItem.",
-    "4. ownerNameRaw may ONLY be a person explicitly named in the transcript (or null if none).",
+    "4. ownerNameRaw may ONLY be a person explicitly spoken/named in the transcript text (or null if no person's name was spoken). NEVER guess or pick a name from Project Members if it was not spoken in the transcript.",
     "5. dueDateRaw may ONLY come from what was said (e.g. 'Wednesday', 'kal', '10 December', or null if none).",
     "6. Keep summary concise (3-6 sentences).",
   ].join("\n");
@@ -474,6 +491,7 @@ async function extractInsights({ transcript, meeting, company, projectMembers })
 
   const timezone = company.timezone || "Asia/Kolkata";
   const meetingDate = meeting.meetingDate || new Date();
+  const fullTranscriptText = segments.map((s) => s.text || "").join(" ");
 
   return {
     summary: parsedOutput.summary.slice(0, 1200),
@@ -492,19 +510,24 @@ async function extractInsights({ transcript, meeting, company, projectMembers })
       status: DECISION_STATUSES.DRAFT,
       evidence: resolveEvidenceFromIds(q.evidenceSegIds, segmentMap),
     })),
-    actionItems: parsedOutput.actionItems.map((a) => ({
-      title: a.title,
-      description: a.description || "",
-      ownerUserId: resolveOwnerUserId(a.ownerNameRaw, projectMembers),
-      ownerNameRaw: a.ownerNameRaw || "",
-      dueDate: resolveDueDate(a.dueDateRaw, meetingDate, timezone),
-      priority: Object.values(TASK_PRIORITIES).includes(a.priority)
-        ? a.priority
-        : TASK_PRIORITIES.MEDIUM,
-      status: ACTION_ITEM_STATUSES.DRAFT,
-      confidence: a.confidence ?? 0.75,
-      evidence: resolveEvidenceFromIds(a.evidenceSegIds, segmentMap),
-    })),
+    actionItems: parsedOutput.actionItems.map((a) => {
+      const spokenOwner = isOwnerMentionedInTranscript(a.ownerNameRaw, fullTranscriptText)
+        ? a.ownerNameRaw
+        : "";
+      return {
+        title: a.title,
+        description: a.description || "",
+        ownerUserId: resolveOwnerUserId(spokenOwner, projectMembers),
+        ownerNameRaw: spokenOwner,
+        dueDate: resolveDueDate(a.dueDateRaw, meetingDate, timezone),
+        priority: Object.values(TASK_PRIORITIES).includes(a.priority)
+          ? a.priority
+          : TASK_PRIORITIES.MEDIUM,
+        status: ACTION_ITEM_STATUSES.DRAFT,
+        confidence: a.confidence ?? 0.75,
+        evidence: resolveEvidenceFromIds(a.evidenceSegIds, segmentMap),
+      };
+    }),
     model: env.sarvamLlmModel,
     generatedAt: new Date(),
   };

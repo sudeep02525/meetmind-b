@@ -101,7 +101,7 @@ async function streamMomPdf(
   // Designed Header Bar: custom header image OR fallback to company details
   const headerTop = 22;
   const orgLabel = [
-    company?.name || "MeetMind",
+    company?.name || "Verbexa",
     project?.name ? `${project.name}${project?.key ? ` (${project.key})` : ""}` : "",
   ]
     .filter(Boolean)
@@ -290,7 +290,7 @@ async function streamMomPdf(
 
   // Designed Footer on every page: custom footer image OR fallback to company details
   const range = doc.bufferedPageRange();
-  const footerLeft = `${company?.name || "MeetMind"}  ·  Evidence-linked Minutes of Meeting`;
+  const footerLeft = `${company?.name || "Verbexa"}  ·  Evidence-linked Minutes of Meeting`;
 
   for (let i = 0; i < range.count; i++) {
     doc.switchToPage(range.start + i);

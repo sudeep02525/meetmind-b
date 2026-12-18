@@ -50,7 +50,7 @@ app.use(cookieParser());
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,
-    message: "MeetMind API is running.",
+    message: "Verbexa API is running.",
     data: { status: "ok", health: "/health" },
   });
 });
@@ -58,7 +58,7 @@ app.get("/", (_req, res) => {
 app.get("/health", (_req, res) => {
   res.status(200).json({
     success: true,
-    message: "MeetMind backend is healthy.",
+    message: "Verbexa backend is healthy.",
     data: { status: "ok", timestamp: new Date().toISOString() },
   });
 });

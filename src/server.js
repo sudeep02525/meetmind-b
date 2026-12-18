@@ -7,7 +7,7 @@ async function start() {
   console.log("[DB] Connected to MongoDB");
 
   const server = app.listen(env.port, () => {
-    console.log(`[Server] MeetMind API running on http://localhost:${env.port}`);
+    console.log(`[Server] Verbexa API running on http://localhost:${env.port}`);
   });
 
   const shutdown = async (signal) => {
