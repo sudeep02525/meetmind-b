@@ -491,7 +491,7 @@ async function extractInsights({ transcript, meeting, company, projectMembers })
 
   const timezone = company.timezone || "Asia/Kolkata";
   const meetingDate = meeting.meetingDate || new Date();
-  const fullTranscriptText = segments.map((s) => s.text || "").join(" ");
+  const fullTranscriptText = (transcript.segments || []).map((s) => s.text || "").join(" ");
 
   return {
     summary: parsedOutput.summary.slice(0, 1200),
