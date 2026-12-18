@@ -22,6 +22,7 @@ import { listProjects } from "../src/services/projectService.js";
 import { listTasks } from "../src/services/taskService.js";
 import { resolveAuthorizedMeeting, approveMeeting } from "../src/services/meetingService.js";
 import notificationService from "../src/services/notificationService.js";
+import { app } from "../src/app.js";
 
 // ---------------------------------------------------------------------------
 // Date resolution: the model says "Wednesday", the server decides the date.
@@ -468,4 +469,34 @@ test("listTasks scopes tasks properly for company_admin, project_manager, and me
   assert.deepEqual(lastFilter.$and[0], {
     $or: [{ projectId: { $in: [projB] } }, { assigneeId: userId }],
   });
+});
+
+test("app serves auth endpoints under both /auth/* and /*", async () => {
+  const server = app.listen(0);
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const [rootLogin, prefixedLogin, rootMe, prefixedMe] = await Promise.all([
+      fetch(`${baseUrl}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+      fetch(`${baseUrl}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+      fetch(`${baseUrl}/me`),
+      fetch(`${baseUrl}/auth/me`),
+    ]);
+
+    assert.equal(rootLogin.status, 400);
+    assert.equal(prefixedLogin.status, 400);
+    assert.equal(rootMe.status, 401);
+    assert.equal(prefixedMe.status, 401);
+  } finally {
+    server.close();
+  }
 });

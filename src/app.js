@@ -65,6 +65,7 @@ app.get("/health", (_req, res) => {
 
 // API routes
 app.use("/auth", authRoutes);
+app.use("/", authRoutes);
 app.use("/users", userRoutes);
 app.use("/companies", companyRoutes);
 app.use("/projects", projectRoutes);
