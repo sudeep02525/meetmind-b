@@ -294,6 +294,8 @@ async function streamMomPdf(
 
   for (let i = 0; i < range.count; i++) {
     doc.switchToPage(range.start + i);
+    const savedBottomMargin = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
     const footerY = doc.page.height - 48;
     doc
       .moveTo(50, footerY - 8)
@@ -325,6 +327,7 @@ async function streamMomPdf(
         align: "right",
         lineBreak: false,
       });
+    doc.page.margins.bottom = savedBottomMargin;
   }
 
   doc.end();

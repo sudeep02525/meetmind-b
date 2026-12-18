@@ -11,6 +11,10 @@ class ApiError extends Error {
     return new ApiError(400, "VALIDATION_ERROR", message, details);
   }
 
+  static badRequest(message = "Bad request.", details = null) {
+    return new ApiError(400, "VALIDATION_ERROR", message, details);
+  }
+
   static unauthenticated(message = "Authentication required.") {
     return new ApiError(401, "UNAUTHENTICATED", message);
   }

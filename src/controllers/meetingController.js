@@ -10,6 +10,7 @@ import { Transcript } from "../models/Transcript.js";
 import { Insight } from "../models/Insight.js";
 import { ApiError } from "../utils/ApiError.js";
 import pdfService from "../services/pdfService.js";
+import companyService from "../services/companyService.js";
 import { PROJECT_ROLES, isCompanyManager } from "../constants/enums.js";
 import { sendSuccess, sendPaginated } from "../utils/apiResponse.js";
 
@@ -114,6 +115,7 @@ async function getMomPdf(req, res) {
       confirmed: Boolean(meeting.consentAccepted),
       at: meeting.consentAcceptedAt || meeting.createdAt || null,
     },
+    template: companyService.normalizeMomTemplate(req.company),
   });
 }
 

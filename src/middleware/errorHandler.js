@@ -23,6 +23,10 @@ function errorHandler(err, _req, res, _next) {
       code = "VALIDATION_ERROR";
       message = err.message || "Invalid file upload.";
     }
+  } else if (err.type === "entity.too.large") {
+    status = 413;
+    code = "VALIDATION_ERROR";
+    message = "Uploaded payload is too large (max 10 MB).";
   } else if (err instanceof ZodError) {
     status = 400;
     code = "VALIDATION_ERROR";

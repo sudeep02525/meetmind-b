@@ -196,4 +196,7 @@ export {
 export default {
   updateMyCompany,
   getCompanyDashboard,
+  getMomTemplate,
+  updateMomTemplate,
+  normalizeMomTemplate,
 };
