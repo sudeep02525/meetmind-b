@@ -19,6 +19,7 @@ async function updateMyCompany(req, res) {
 async function getCompanyDashboard(req, res) {
   const data = await companyService.getCompanyDashboard({
     companyId: req.user.companyId,
+    user: req.user,
   });
   return sendSuccess(res, 200, "Company dashboard fetched.", data);
 }

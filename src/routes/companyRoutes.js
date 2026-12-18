@@ -18,7 +18,6 @@ router.patch(
 router.get(
   "/me/dashboard",
   requireAuth,
-  requireRole(USER_ROLES.COMPANY_ADMIN),
   companyController.getCompanyDashboard
 );
 

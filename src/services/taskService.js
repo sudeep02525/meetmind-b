@@ -57,7 +57,7 @@ function formatTask(t) {
 }
 
 async function getAccessibleProjectIds(user) {
-  if (isCompanyManager(user)) {
+  if (user.role === USER_ROLES.COMPANY_ADMIN) {
     const projects = await Project.find({ companyId: user.companyId }).select("_id").lean();
     return projects.map((p) => p._id);
   }
@@ -116,7 +116,7 @@ async function listTasks({ user, query }) {
     if (!project) {
       throw ApiError.notFound("Project not found.");
     }
-    if (!isCompanyManager(user)) {
+    if (user.role !== USER_ROLES.COMPANY_ADMIN) {
       const mem = await ProjectMember.findOne({
         projectId: project._id,
         userId: user._id,
@@ -126,7 +126,7 @@ async function listTasks({ user, query }) {
       }
     }
     filter.projectId = project._id;
-  } else if (!isCompanyManager(user)) {
+  } else if (user.role !== USER_ROLES.COMPANY_ADMIN) {
     const projectIds = await getAccessibleProjectIds(user);
     filter.projectId = { $in: projectIds };
   }

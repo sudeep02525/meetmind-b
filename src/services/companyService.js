@@ -1,9 +1,10 @@
-import { Company, User, Project, Meeting, Task } from "../models/index.js";
+import { Company, User, Project, ProjectMember, Meeting, Task } from "../models/index.js";
 import {
   USER_STATUSES,
   PROJECT_STATUSES,
   MEETING_STATUSES,
   TASK_STATUSES,
+  isCompanyManager,
 } from "../constants/enums.js";
 import { ApiError } from "../utils/ApiError.js";
 import { sanitizeCompany } from "./authService.js";
@@ -22,48 +23,219 @@ async function updateMyCompany({ companyId, updates }) {
   return { company: sanitizeCompany(company) };
 }
 
-async function getCompanyDashboard({ companyId }) {
+async function getCompanyDashboard({ companyId, user = null }) {
   const now = new Date();
+  const isLeader = !user || isCompanyManager(user);
+
+  let scopedProjectIds = null;
+  if (!isLeader) {
+    const memberships = await ProjectMember.find({ userId: user._id })
+      .select("projectId")
+      .lean();
+    scopedProjectIds = memberships.map((m) => m.projectId);
+  }
+
+  const projectFilter = {
+    companyId,
+    status: PROJECT_STATUSES.ACTIVE,
+    ...(scopedProjectIds ? { _id: { $in: scopedProjectIds } } : {}),
+  };
+  const meetingFilter = {
+    companyId,
+    ...(scopedProjectIds ? { projectId: { $in: scopedProjectIds } } : {}),
+  };
+  const taskFilter = {
+    companyId,
+    ...(scopedProjectIds ? { projectId: { $in: scopedProjectIds } } : {}),
+  };
 
   const [
     employeesCount,
-    projectsCount,
+    activeProjects,
     meetingsCount,
+    approvedMeetingsCount,
     openTasksCount,
+    completedTasksCount,
     overdueTasksCount,
     needsReviewMeetings,
     recentMeetingsDocs,
+    meetingsByProjectAgg,
+    openTasksByProjectAgg,
+    taskStatusAgg,
+    employeeTasksAgg,
   ] = await Promise.all([
     User.countDocuments({ companyId, status: { $ne: USER_STATUSES.INACTIVE } }),
-    Project.countDocuments({ companyId, status: PROJECT_STATUSES.ACTIVE }),
-    Meeting.countDocuments({ companyId }),
-    Task.countDocuments({ companyId, status: { $ne: TASK_STATUSES.DONE } }),
+    Project.find(projectFilter).select("_id name key").lean(),
+    Meeting.countDocuments(meetingFilter),
+    Meeting.countDocuments({ ...meetingFilter, status: MEETING_STATUSES.APPROVED }),
+    Task.countDocuments({ ...taskFilter, status: { $ne: TASK_STATUSES.DONE } }),
+    Task.countDocuments({ ...taskFilter, status: TASK_STATUSES.DONE }),
     Task.countDocuments({
-      companyId,
+      ...taskFilter,
       status: { $ne: TASK_STATUSES.DONE },
       dueDate: { $ne: null, $lt: now },
     }),
     Meeting.find({
-      companyId,
+      ...meetingFilter,
       status: { $in: [MEETING_STATUSES.DRAFT_READY, MEETING_STATUSES.IN_REVIEW] },
     })
       .sort({ updatedAt: -1 })
       .limit(10)
       .populate("projectId", "name key")
       .lean(),
-    Meeting.find({ companyId })
+    Meeting.find(meetingFilter)
       .sort({ meetingDate: -1, createdAt: -1 })
       .limit(8)
       .populate("projectId", "name key")
       .lean(),
+    Meeting.aggregate([
+      { $match: meetingFilter },
+      {
+        $group: {
+          _id: "$projectId",
+          totalMeetings: { $sum: 1 },
+          approvedMeetings: {
+            $sum: { $cond: [{ $eq: ["$status", MEETING_STATUSES.APPROVED] }, 1, 0] },
+          },
+          draftMeetings: {
+            $sum: {
+              $cond: [
+                {
+                  $in: [
+                    "$status",
+                    [MEETING_STATUSES.DRAFT_READY, MEETING_STATUSES.IN_REVIEW],
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]),
+    Task.aggregate([
+      { $match: { ...taskFilter, status: { $ne: TASK_STATUSES.DONE } } },
+      { $group: { _id: "$projectId", openTasks: { $sum: 1 } } },
+    ]),
+    Task.aggregate([
+      { $match: taskFilter },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+    Task.aggregate([
+      { $match: { ...taskFilter, assigneeId: { $ne: null } } },
+      {
+        $group: {
+          _id: "$assigneeId",
+          totalAssigned: { $sum: 1 },
+          completedTasks: {
+            $sum: { $cond: [{ $eq: ["$status", TASK_STATUSES.DONE] }, 1, 0] },
+          },
+          openTasks: {
+            $sum: { $cond: [{ $ne: ["$status", TASK_STATUSES.DONE] }, 1, 0] },
+          },
+          overdueTasks: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $ne: ["$status", TASK_STATUSES.DONE] },
+                    { $ne: ["$dueDate", null] },
+                    { $lt: ["$dueDate", now] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+      { $sort: { totalAssigned: -1, completedTasks: -1 } },
+      { $limit: 10 },
+    ]),
   ]);
 
+  const projectsCount = activeProjects.length;
   const recentIds = recentMeetingsDocs.map((m) => m._id);
-  const taskCountsAgg = await Task.aggregate([
-    { $match: { companyId, meetingId: { $in: recentIds } } },
-    { $group: { _id: "$meetingId", count: { $sum: 1 } } },
+  const assigneeIds = employeeTasksAgg.map((e) => e._id);
+
+  const [taskCountsAgg, assigneeUsers] = await Promise.all([
+    Task.aggregate([
+      { $match: { companyId, meetingId: { $in: recentIds } } },
+      { $group: { _id: "$meetingId", count: { $sum: 1 } } },
+    ]),
+    User.find({ _id: { $in: assigneeIds }, companyId })
+      .select("name avatarUrl role")
+      .lean(),
   ]);
+
   const taskCountMap = new Map(taskCountsAgg.map((t) => [String(t._id), t.count]));
+  const meetingAggMap = new Map(meetingsByProjectAgg.map((m) => [String(m._id), m]));
+  const openTasksProjectMap = new Map(
+    openTasksByProjectAgg.map((t) => [String(t._id), t.openTasks])
+  );
+  const userMap = new Map(assigneeUsers.map((u) => [String(u._id), u]));
+
+  const meetingsByProject = activeProjects
+    .map((p) => {
+      const pid = String(p._id);
+      const mAgg = meetingAggMap.get(pid);
+      return {
+        projectId: pid,
+        name: p.name,
+        key: p.key,
+        totalMeetings: mAgg?.totalMeetings || 0,
+        approvedMeetings: mAgg?.approvedMeetings || 0,
+        draftMeetings: mAgg?.draftMeetings || 0,
+        openTasks: openTasksProjectMap.get(pid) || 0,
+      };
+    })
+    .sort((a, b) => b.totalMeetings - a.totalMeetings || b.openTasks - a.openTasks);
+
+  const employeeTaskStats = employeeTasksAgg
+    .map((row) => {
+      const uid = String(row._id);
+      const u = userMap.get(uid);
+      if (!u) return null;
+      const completionRate =
+        row.totalAssigned > 0
+          ? Math.round((row.completedTasks / row.totalAssigned) * 100)
+          : 0;
+      return {
+        userId: uid,
+        name: u.name,
+        avatarUrl: u.avatarUrl || "",
+        role: u.role,
+        totalAssigned: row.totalAssigned,
+        completedTasks: row.completedTasks,
+        openTasks: row.openTasks,
+        overdueTasks: row.overdueTasks,
+        completionRate,
+      };
+    })
+    .filter(Boolean);
+
+  const taskBreakdown = {
+    todo: 0,
+    in_progress: 0,
+    blocked: 0,
+    done: 0,
+  };
+  for (const row of taskStatusAgg) {
+    if (taskBreakdown[row._id] !== undefined) {
+      taskBreakdown[row._id] = row.count;
+    }
+  }
+
+  const mostActiveProject =
+    meetingsByProject.find((p) => p.totalMeetings > 0) || meetingsByProject[0] || null;
+  const topAssignee = employeeTaskStats[0] || null;
+  const topPerformer =
+    [...employeeTaskStats]
+      .filter((e) => e.completedTasks > 0)
+      .sort((a, b) => b.completedTasks - a.completedTasks || b.completionRate - a.completionRate)[0] ||
+    null;
 
   const formatMeetingCard = (m) => ({
     _id: String(m._id),
@@ -91,11 +263,21 @@ async function getCompanyDashboard({ companyId }) {
       employees: employeesCount,
       projects: projectsCount,
       meetings: meetingsCount,
+      approvedMeetings: approvedMeetingsCount,
       openTasks: openTasksCount,
+      completedTasks: completedTasksCount,
       overdueTasks: overdueTasksCount,
     },
     employeesCount,
     meetingsCount,
+    taskBreakdown,
+    meetingsByProject,
+    employeeTaskStats,
+    highlights: {
+      mostActiveProject,
+      topAssignee,
+      topPerformer,
+    },
     needsReview,
     pendingReviewMeetings: needsReview,
     recentMeetings,
