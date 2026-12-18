@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { Meeting, Insight, Task, Project, ProjectMember } from "../models/index.js";
-import { USER_ROLES, MEETING_STATUSES, DECISION_STATUSES, isCompanyManager } from "../constants/enums.js";
+import { USER_ROLES, MEETING_STATUSES, DECISION_STATUSES, isCompanyAdmin } from "../constants/enums.js";
 import { escapeRegex } from "../utils/crypto.js";
 import { ApiError } from "../utils/ApiError.js";
 
@@ -21,7 +21,7 @@ async function searchMemory({ user, q, projectId }) {
     }).lean();
     if (!project) throw ApiError.notFound("Project not found.");
 
-    if (!isCompanyManager(user)) {
+    if (!isCompanyAdmin(user)) {
       const mem = await ProjectMember.findOne({
         projectId: project._id,
         userId: user._id,
@@ -29,7 +29,7 @@ async function searchMemory({ user, q, projectId }) {
       if (!mem) throw ApiError.projectAccessDenied();
     }
     scopedProjectIds = [project._id];
-  } else if (isCompanyManager(user)) {
+  } else if (isCompanyAdmin(user)) {
     const all = await Project.find({ companyId: user.companyId }).select("_id").lean();
     scopedProjectIds = all.map((p) => p._id);
   } else {

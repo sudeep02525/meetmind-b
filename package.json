@@ -2,7 +2,7 @@
   "name": "meetmind-b",
   "version": "1.0.0",
   "type": "module",
-  "description": "MeetMind backend API \u2014 meeting transcription, evidence-linked MoM extraction, approval, and task tracking",
+  "description": "MeetMind backend API — meeting transcription, evidence-linked MoM extraction, approval, and task tracking",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

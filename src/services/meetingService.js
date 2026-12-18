@@ -11,6 +11,7 @@ import {
 } from "../models/index.js";
 import {
   USER_ROLES,
+  isCompanyAdmin,
   isCompanyManager,
   PROJECT_ROLES,
   isProjectLeader,
@@ -53,7 +54,7 @@ async function resolveAuthorizedMeeting({ meetingId, user, requiredProjectRoles 
   }
 
   let projectRole = PROJECT_ROLES.MANAGER;
-  if (!isCompanyManager(user)) {
+  if (!isCompanyAdmin(user)) {
     const membership = await ProjectMember.findOne({
       projectId: project._id,
       userId: user._id,
@@ -62,15 +63,18 @@ async function resolveAuthorizedMeeting({ meetingId, user, requiredProjectRoles 
     if (!membership) {
       throw ApiError.projectAccessDenied("You are not a member of this project.");
     }
+    const effectiveRole = isCompanyManager(user)
+      ? PROJECT_ROLES.MANAGER
+      : membership.role;
     const hasAllowedRole =
       requiredProjectRoles.length === 0 ||
-      requiredProjectRoles.includes(membership.role) ||
+      requiredProjectRoles.includes(effectiveRole) ||
       (requiredProjectRoles.includes(PROJECT_ROLES.MANAGER) &&
-        isProjectLeader(membership.role));
+        isProjectLeader(effectiveRole));
     if (!hasAllowedRole) {
       throw ApiError.forbidden("Project manager permissions required.");
     }
-    projectRole = membership.role;
+    projectRole = effectiveRole;
   }
 
   return { meeting, project, projectRole };
@@ -304,7 +308,7 @@ async function listProjectMeetings({ project, companyId, query }) {
   };
 }
 
-async function getMeetingDetail({ meeting, project }) {
+async function getMeetingDetail({ meeting, project, projectRole = undefined }) {
   const [insightDoc, taskCount] = await Promise.all([
     Insight.findOne({ meetingId: meeting._id }).lean(),
     Task.countDocuments({ meetingId: meeting._id }),
@@ -313,6 +317,9 @@ async function getMeetingDetail({ meeting, project }) {
   const insights = await formatInsightsWithOwners(insightDoc);
   const formattedMeeting = formatMeeting(meeting, project, taskCount);
   formattedMeeting.insights = insights;
+  if (projectRole) {
+    formattedMeeting.myRole = projectRole;
+  }
 
   return {
     meeting: formattedMeeting,
@@ -550,7 +557,13 @@ async function approveMeeting({ meeting, project, user, body }) {
   const tasks = [];
   const skipped = [];
 
+  let insightStatusUpdated = false;
   for (const item of insight.actionItems || []) {
+    if (item.status === ACTION_ITEM_STATUSES.DRAFT && item.ownerUserId) {
+      item.status = ACTION_ITEM_STATUSES.APPROVED;
+      insightStatusUpdated = true;
+    }
+
     if (item.status !== ACTION_ITEM_STATUSES.APPROVED) {
       skipped.push({
         _id: String(item._id),
@@ -644,6 +657,10 @@ async function approveMeeting({ meeting, project, user, body }) {
       dueDate: task.dueDate,
       assignee,
     });
+  }
+
+  if (insightStatusUpdated) {
+    await insight.save();
   }
 
   if (String(meeting.createdBy) !== String(user._id)) {

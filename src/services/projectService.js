@@ -9,6 +9,7 @@ import {
 } from "../models/index.js";
 import {
   USER_ROLES,
+  isCompanyAdmin,
   isCompanyManager,
   USER_STATUSES,
   PROJECT_ROLES,
@@ -40,7 +41,7 @@ async function listProjects({ user, query }) {
     .lean();
   const myRoleMap = new Map(userMemberships.map((m) => [String(m.projectId), m.role]));
 
-  if (!isCompanyManager(user)) {
+  if (!isCompanyAdmin(user)) {
     filter._id = { $in: userMemberships.map((m) => m.projectId) };
   }
 

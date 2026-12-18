@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Task, Project, ProjectMember, Meeting } from "../models/index.js";
 import {
   USER_ROLES,
+  isCompanyAdmin,
   isCompanyManager,
   PROJECT_ROLES,
   isProjectLeader,
@@ -82,7 +83,7 @@ async function resolveTaskAuthorization({ taskId, user }) {
   }
 
   let projectRole = PROJECT_ROLES.MANAGER;
-  if (!isCompanyManager(user)) {
+  if (!isCompanyAdmin(user)) {
     const membership = await ProjectMember.findOne({
       projectId: task.projectId,
       userId: user._id,
@@ -91,11 +92,11 @@ async function resolveTaskAuthorization({ taskId, user }) {
     if (!membership) {
       throw ApiError.projectAccessDenied("You are not a member of this task's project.");
     }
-    projectRole = membership.role;
+    projectRole = isCompanyManager(user) ? PROJECT_ROLES.MANAGER : membership.role;
   }
 
   const isManager =
-    isCompanyManager(user) || isProjectLeader(projectRole);
+    isCompanyAdmin(user) || isProjectLeader(projectRole);
   const isAssignee = String(task.assigneeId) === String(user._id);
 
   return { task, projectRole, isManager, isAssignee };
@@ -127,8 +128,27 @@ async function listTasks({ user, query }) {
     }
     filter.projectId = project._id;
   } else if (user.role !== USER_ROLES.COMPANY_ADMIN) {
-    const projectIds = await getAccessibleProjectIds(user);
-    filter.projectId = { $in: projectIds };
+    if (user.role === USER_ROLES.PROJECT_MANAGER) {
+      const projectIds = await getAccessibleProjectIds(user);
+      filter.projectId = { $in: projectIds };
+    } else {
+      const memberships = await ProjectMember.find({ userId: user._id })
+        .select("projectId role")
+        .lean();
+      const accessibleIds = memberships.map((m) => m.projectId);
+      const managedIds = memberships
+        .filter((m) => isProjectLeader(m.role))
+        .map((m) => m.projectId);
+
+      filter.projectId = { $in: accessibleIds };
+      if (!query.assigneeId) {
+        const visibilityOr =
+          managedIds.length > 0
+            ? [{ projectId: { $in: managedIds } }, { assigneeId: user._id }]
+            : [{ assigneeId: user._id }];
+        filter.$and = [...(filter.$and || []), { $or: visibilityOr }];
+      }
+    }
   }
 
   if (query.assigneeId) {
@@ -154,7 +174,10 @@ async function listTasks({ user, query }) {
 
   if (query.search && query.search.trim()) {
     const rx = new RegExp(escapeRegex(query.search.trim()), "i");
-    filter.$or = [{ title: rx }, { code: rx }, { description: rx }];
+    filter.$and = [
+      ...(filter.$and || []),
+      { $or: [{ title: rx }, { code: rx }, { description: rx }] },
+    ];
   }
 
   // Counts across same filter minus status for board columns
@@ -210,7 +233,7 @@ async function createTask({ project, projectRole, user, body }) {
   }
 
   if (
-    !isCompanyManager(user) &&
+    !isCompanyAdmin(user) &&
     !isProjectLeader(projectRole) &&
     String(body.assigneeId) !== String(user._id)
   ) {

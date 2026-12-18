@@ -36,7 +36,7 @@ router.delete(
   "/:projectId",
   requireAuth,
   requireRole(USER_ROLES.COMPANY_ADMIN, USER_ROLES.PROJECT_MANAGER),
-  requireProjectRole(),
+  requireProjectRole([PROJECT_ROLES.MANAGER]),
   projectController.deleteProject
 );
 

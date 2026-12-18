@@ -5,13 +5,19 @@ import uploadService from "../services/uploadService.js";
 import audioService from "../services/audioService.js";
 import { Meeting } from "../models/Meeting.js";
 import { User } from "../models/User.js";
+import { Task } from "../models/Task.js";
 import { ProjectMember } from "../models/ProjectMember.js";
 import { Transcript } from "../models/Transcript.js";
 import { Insight } from "../models/Insight.js";
 import { ApiError } from "../utils/ApiError.js";
 import pdfService from "../services/pdfService.js";
 import companyService from "../services/companyService.js";
-import { PROJECT_ROLES, isCompanyManager, isProjectLeader } from "../constants/enums.js";
+import {
+  PROJECT_ROLES,
+  isCompanyAdmin,
+  isCompanyManager,
+  isProjectLeader,
+} from "../constants/enums.js";
 import { sendSuccess, sendPaginated } from "../utils/apiResponse.js";
 
 async function createMeeting(req, res) {
@@ -34,11 +40,11 @@ async function listProjectMeetings(req, res) {
 }
 
 async function getMeeting(req, res) {
-  const { meeting, project } = await meetingService.resolveAuthorizedMeeting({
+  const { meeting, project, projectRole } = await meetingService.resolveAuthorizedMeeting({
     meetingId: req.params.meetingId,
     user: req.user,
   });
-  const data = await meetingService.getMeetingDetail({ meeting, project });
+  const data = await meetingService.getMeetingDetail({ meeting, project, projectRole });
   return sendSuccess(res, 200, "Meeting fetched.", data);
 }
 
@@ -92,13 +98,20 @@ async function getMomPdf(req, res) {
     );
   }
 
-  const mom = await meetingService.getMeetingMom({ meeting, project });
+  const [mom, approver, creator, meetingTasks] = await Promise.all([
+    meetingService.getMeetingMom({ meeting, project }),
+    meeting.approvedBy ? User.findById(meeting.approvedBy).select("name").lean() : null,
+    meeting.createdBy ? User.findById(meeting.createdBy).select("name").lean() : null,
+    Task.find({ meetingId: meeting._id }).select("actionItemId status code").lean(),
+  ]);
 
-  let approvedByName = "";
-  if (meeting.approvedBy) {
-    const approver = await User.findById(meeting.approvedBy).select("name").lean();
-    approvedByName = approver?.name || "";
-  }
+  const approvedByName = approver?.name || "";
+  const createdByName = creator?.name || "";
+  const taskByActionItemId = Object.fromEntries(
+    meetingTasks
+      .filter((t) => t.actionItemId)
+      .map((t) => [String(t.actionItemId), { status: t.status, code: t.code }])
+  );
 
   return pdfService.streamMomPdf(res, {
     company: req.company,
@@ -106,6 +119,8 @@ async function getMomPdf(req, res) {
     meeting,
     insights: mom.insights,
     attendees: mom.attendees,
+    taskByActionItemId,
+    createdByName,
     approval: {
       isApproved: meeting.status === "approved",
       name: approvedByName,
@@ -182,12 +197,12 @@ async function deleteMeeting(req, res) {
 
 
 async function assertCanEditMeeting({ meeting, user }) {
-  if (isCompanyManager(user)) return;
+  if (isCompanyAdmin(user)) return;
   const membership = await ProjectMember.findOne({
     projectId: meeting.projectId,
     userId: user._id,
   }).lean();
-  if (!membership || !isProjectLeader(membership.role)) {
+  if (!membership || (!isCompanyManager(user) && !isProjectLeader(membership.role))) {
     throw ApiError.forbidden("Only a project manager can change this meeting.");
   }
 }

@@ -4,7 +4,7 @@ import {
   PROJECT_STATUSES,
   MEETING_STATUSES,
   TASK_STATUSES,
-  isCompanyManager,
+  isCompanyAdmin,
 } from "../constants/enums.js";
 import { ApiError } from "../utils/ApiError.js";
 import { sanitizeCompany } from "./authService.js";
@@ -25,7 +25,7 @@ async function updateMyCompany({ companyId, updates }) {
 
 async function getCompanyDashboard({ companyId, user = null }) {
   const now = new Date();
-  const isLeader = !user || isCompanyManager(user);
+  const isLeader = !user || isCompanyAdmin(user);
 
   let scopedProjectIds = null;
   if (!isLeader) {
