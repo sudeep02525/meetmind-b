@@ -2,7 +2,7 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import { User, Company, Project, ProjectMember } from "../models/index.js";
-import { USER_ROLES, USER_STATUSES, isCompanyManager } from "../constants/enums.js";
+import { USER_ROLES, USER_STATUSES, PROJECT_ROLES, isCompanyManager } from "../constants/enums.js";
 import { ApiError } from "../utils/ApiError.js";
 
 function extractAccessToken(req) {
@@ -104,7 +104,13 @@ function requireProjectRole(allowedProjectRoles = []) {
         return next(ApiError.projectAccessDenied("You are not a member of this project."));
       }
 
-      if (allowedProjectRoles.length > 0 && !allowedProjectRoles.includes(membership.role)) {
+      const hasAllowedRole =
+        allowedProjectRoles.length === 0 ||
+        allowedProjectRoles.includes(membership.role) ||
+        (allowedProjectRoles.includes(PROJECT_ROLES.MANAGER) &&
+          membership.role === PROJECT_ROLES.ADMIN);
+
+      if (!hasAllowedRole) {
         return next(ApiError.forbidden("Project manager permissions required."));
       }
 

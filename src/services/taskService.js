@@ -4,6 +4,7 @@ import {
   USER_ROLES,
   isCompanyManager,
   PROJECT_ROLES,
+  isProjectLeader,
   TASK_STATUSES,
   NOTIFICATION_TYPES,
 } from "../constants/enums.js";
@@ -94,7 +95,7 @@ async function resolveTaskAuthorization({ taskId, user }) {
   }
 
   const isManager =
-    isCompanyManager(user) || projectRole === PROJECT_ROLES.MANAGER;
+    isCompanyManager(user) || isProjectLeader(projectRole);
   const isAssignee = String(task.assigneeId) === String(user._id);
 
   return { task, projectRole, isManager, isAssignee };
@@ -210,7 +211,7 @@ async function createTask({ project, projectRole, user, body }) {
 
   if (
     !isCompanyManager(user) &&
-    projectRole !== PROJECT_ROLES.MANAGER &&
+    !isProjectLeader(projectRole) &&
     String(body.assigneeId) !== String(user._id)
   ) {
     throw ApiError.forbidden("Team members can only assign manually created tasks to themselves.");

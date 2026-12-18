@@ -13,6 +13,7 @@ import {
   USER_ROLES,
   isCompanyManager,
   PROJECT_ROLES,
+  isProjectLeader,
   MEETING_STATUSES,
   ACTION_ITEM_STATUSES,
   NOTIFICATION_TYPES,
@@ -61,7 +62,12 @@ async function resolveAuthorizedMeeting({ meetingId, user, requiredProjectRoles 
     if (!membership) {
       throw ApiError.projectAccessDenied("You are not a member of this project.");
     }
-    if (requiredProjectRoles.length > 0 && !requiredProjectRoles.includes(membership.role)) {
+    const hasAllowedRole =
+      requiredProjectRoles.length === 0 ||
+      requiredProjectRoles.includes(membership.role) ||
+      (requiredProjectRoles.includes(PROJECT_ROLES.MANAGER) &&
+        isProjectLeader(membership.role));
+    if (!hasAllowedRole) {
       throw ApiError.forbidden("Project manager permissions required.");
     }
     projectRole = membership.role;

@@ -12,6 +12,7 @@ import {
   MEETING_STATUSES,
   MEETING_STAGE_META,
   PROJECT_ROLES,
+  isProjectLeader,
   NOTIFICATION_TYPES,
 } from "../constants/enums.js";
 import audioService from "./audioService.js";
@@ -197,7 +198,7 @@ async function runMeetingPipeline(meetingId) {
     // Notify project managers that draft is ready for review
     const managerIds = new Set(
       memberships
-        .filter((m) => m.role === PROJECT_ROLES.MANAGER && m.userId)
+        .filter((m) => isProjectLeader(m.role) && m.userId)
         .map((m) => String(m.userId._id))
     );
     managerIds.add(String(meeting.createdBy));

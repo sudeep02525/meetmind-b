@@ -11,7 +11,7 @@ import { Insight } from "../models/Insight.js";
 import { ApiError } from "../utils/ApiError.js";
 import pdfService from "../services/pdfService.js";
 import companyService from "../services/companyService.js";
-import { PROJECT_ROLES, isCompanyManager } from "../constants/enums.js";
+import { PROJECT_ROLES, isCompanyManager, isProjectLeader } from "../constants/enums.js";
 import { sendSuccess, sendPaginated } from "../utils/apiResponse.js";
 
 async function createMeeting(req, res) {
@@ -187,7 +187,7 @@ async function assertCanEditMeeting({ meeting, user }) {
     projectId: meeting.projectId,
     userId: user._id,
   }).lean();
-  if (!membership || membership.role !== PROJECT_ROLES.MANAGER) {
+  if (!membership || !isProjectLeader(membership.role)) {
     throw ApiError.forbidden("Only a project manager can change this meeting.");
   }
 }

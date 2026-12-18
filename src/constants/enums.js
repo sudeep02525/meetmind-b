@@ -14,9 +14,13 @@ const USER_STATUSES = {
 };
 
 const PROJECT_ROLES = {
+  ADMIN: "admin",
   MANAGER: "manager",
   MEMBER: "member",
 };
+
+const isProjectLeader = (role) =>
+  role === PROJECT_ROLES.MANAGER || role === PROJECT_ROLES.ADMIN;
 
 const PROJECT_STATUSES = {
   ACTIVE: "active",
@@ -124,6 +128,7 @@ export {
   isCompanyManager,
   USER_STATUSES,
   PROJECT_ROLES,
+  isProjectLeader,
   PROJECT_STATUSES,
   MEETING_STATUSES,
   MEETING_STAGE_META,
@@ -141,6 +146,7 @@ export default {
   isCompanyManager,
   USER_STATUSES,
   PROJECT_ROLES,
+  isProjectLeader,
   PROJECT_STATUSES,
   MEETING_STATUSES,
   MEETING_STAGE_META,

@@ -48,13 +48,15 @@ const updateProjectSchema = {
 const addProjectMemberSchema = {
   body: z.object({
     userId: z.string().trim().min(1, "userId is required"),
-    role: z.enum([PROJECT_ROLES.MEMBER, PROJECT_ROLES.MANAGER]).default(PROJECT_ROLES.MEMBER),
+    role: z
+      .enum([PROJECT_ROLES.MEMBER, PROJECT_ROLES.MANAGER, PROJECT_ROLES.ADMIN])
+      .default(PROJECT_ROLES.MEMBER),
   }),
 };
 
 const updateProjectMemberSchema = {
   body: z.object({
-    role: z.enum([PROJECT_ROLES.MEMBER, PROJECT_ROLES.MANAGER]),
+    role: z.enum([PROJECT_ROLES.MEMBER, PROJECT_ROLES.MANAGER, PROJECT_ROLES.ADMIN]),
   }),
 };
 
