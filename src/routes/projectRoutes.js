@@ -35,7 +35,7 @@ router.patch(
 router.delete(
   "/:projectId",
   requireAuth,
-  requireRole(USER_ROLES.COMPANY_ADMIN),
+  requireRole(USER_ROLES.COMPANY_ADMIN, USER_ROLES.PROJECT_MANAGER),
   requireProjectRole(),
   projectController.deleteProject
 );
